@@ -2,6 +2,29 @@
 
 Each release's section is also its description on GitHub. [Русский — ниже в каждом разделе.]
 
+## v0.1.14-alpha
+
+- Initialize AD5M backlight power on every Rivet launch, including watchdog and
+  update restarts, with a brief off/settle/on sequence before restoring the
+  detected brightness. The firmware launchers already use this sequence to
+  prevent the LCD driver from retaining an inverted brightness scale, but Rivet
+  previously relied on service startup to perform it. Z-Mod's direct display
+  path did not have it.
+- The initialization is shared by the Klipper Mod tool, Z-Mod's Allwinner display
+  driver and sysfs backlights. Tests cover the startup protocol, increasing raw
+  brightness for both tool/display paths, and sysfs brightness retention across
+  startup and sleep/wake. Physical panel verification remains pending.
+
+**Русский.** Подсветка AD5M теперь инициализируется при каждом запуске Rivet, в том
+числе после обновления и перезапуска watchdog: краткое выключение, пауза и включение
+с восстановлением считанной яркости. Такой порядок уже используют штатные
+стартовые скрипты, чтобы драйвер LCD не оставался с перевёрнутой шкалой яркости.
+Раньше Rivet полагался на запуск службы, а прямой путь Z-Mod этого шага не имел.
+Общая инициализация действует для утилиты Klipper Mod, драйвера Allwinner на Z-Mod
+и sysfs. Добавлены проверки протокола запуска, направления числовой шкалы и
+сохранения яркости sysfs после запуска и сна. Проверка на физической панели ещё
+предстоит.
+
 ## v0.1.13-alpha
 
 - Firmware dialogs, including Z-Mod's interrupted-print recovery prompt, now hide
