@@ -135,8 +135,19 @@ pub(crate) fn wake_requests() -> u64 {
     WAKE_REQUESTS.load(Ordering::Relaxed)
 }
 
+/// AD5M's LCD can retain inverted PWM polarity. Both firmware screen launchers
+/// disable the backlight before enabling it. Keep this inside Rivet as well:
+/// watchdog/update restarts do not run those launchers again.
+#[cfg(any(target_os = "linux", test))]
+fn initialize_backlight(mut power: impl FnMut(bool), mut settle: impl FnMut(Duration)) {
+    power(false);
+    settle(Duration::from_millis(10));
+    power(true);
+}
+
 /// How the backlight is switched on this system.
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", all(test, unix)))]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub(crate) mod backlight {
     use std::path::{Path, PathBuf};
     use std::process::Command;
@@ -183,7 +194,18 @@ pub(crate) mod backlight {
             } else {
                 Self::None
             };
-            this.set_on(true);
+            if this.available() {
+                // Preserve the detected level and normalize the LCD before
+                // restoring it, for sysfs, Klipper Mod's tool and Z-Mod's DISP.
+                super::initialize_backlight(|on| this.set_on(on), std::thread::sleep);
+                let backend = match &this {
+                    Self::Sysfs(_) => "sysfs",
+                    Self::Tool { .. } => "Klipper Mod tool",
+                    Self::Disp { .. } => "Allwinner DISP",
+                    Self::None => unreachable!(),
+                };
+                tracing::info!(backend, "backlight initialized before restoring brightness");
+            }
             this
         }
 
@@ -316,6 +338,53 @@ pub(crate) mod backlight {
     #[cfg(test)]
     mod tests {
         #[test]
+        fn raw_brightness_increases_for_both_tool_and_disp() {
+            for percent in 5..100 {
+                assert!(super::level_for(percent + 1) > super::level_for(percent));
+            }
+        }
+
+        #[test]
+        fn sysfs_start_and_sleep_keep_the_saved_brightness() {
+            let path = std::env::temp_dir().join(format!(
+                "rivet-backlight-{}-{}",
+                std::process::id(),
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos()
+            ));
+            std::fs::create_dir(&path).unwrap();
+            std::fs::write(path.join("max_brightness"), "200").unwrap();
+            std::fs::write(path.join("brightness"), "137").unwrap();
+            std::fs::write(path.join("bl_power"), "0").unwrap();
+            let mut backlight = super::Backlight::Sysfs(path.clone());
+            super::super::initialize_backlight(|on| backlight.set_on(on), |_| {});
+            assert_eq!(
+                std::fs::read_to_string(path.join("brightness")).unwrap(),
+                "137"
+            );
+            backlight.set_percent(10, true);
+            assert_eq!(
+                std::fs::read_to_string(path.join("brightness")).unwrap(),
+                "20"
+            );
+            backlight.set_percent(100, true);
+            assert_eq!(
+                std::fs::read_to_string(path.join("brightness")).unwrap(),
+                "200"
+            );
+            backlight.set_on(false);
+            backlight.set_on(true);
+            assert_eq!(
+                std::fs::read_to_string(path.join("brightness")).unwrap(),
+                "200"
+            );
+            assert_eq!(std::fs::read_to_string(path.join("bl_power")).unwrap(), "0");
+            std::fs::remove_dir_all(path).unwrap();
+        }
+
+        #[test]
         fn reads_the_tools_answer() {
             assert_eq!(
                 super::parse_level("Current brightness: 191/255 (74%)\n"),
@@ -327,6 +396,59 @@ pub(crate) mod backlight {
             assert_eq!(super::level_for(0), 1);
             // Z-Mod's `backlight` (percent in, a bare 0–255 out) is not this tool.
             assert_eq!(super::parse_level("153\n"), None);
+        }
+    }
+}
+
+#[cfg(test)]
+mod startup_tests {
+    use std::cell::RefCell;
+    use std::time::Duration;
+
+    /// Model the documented LCD latch: a retained inverted state clears only
+    /// after disable, settling, enable. This does not replace a hardware test.
+    #[test]
+    fn cold_and_warm_start_follow_the_documented_lcd_sequence() {
+        struct Panel {
+            on: bool,
+            inverted: bool,
+            disabled_for: Duration,
+        }
+        impl Panel {
+            fn light_at(&self, percent: u32) -> u32 {
+                if !self.on {
+                    0
+                } else if self.inverted {
+                    100 - percent
+                } else {
+                    percent
+                }
+            }
+            fn power(&mut self, on: bool) {
+                if !on {
+                    self.disabled_for = Duration::ZERO;
+                } else if !self.on && self.disabled_for >= Duration::from_millis(10) {
+                    self.inverted = false;
+                }
+                self.on = on;
+            }
+        }
+        for on in [true, false] {
+            let panel = RefCell::new(Panel {
+                on,
+                inverted: true,
+                disabled_for: Duration::ZERO,
+            });
+            // Enabling without first disabling was the old startup path.
+            panel.borrow_mut().power(true);
+            assert!(panel.borrow().light_at(100) < panel.borrow().light_at(10));
+            for _ in 0..2 {
+                super::initialize_backlight(
+                    |on| panel.borrow_mut().power(on),
+                    |elapsed| panel.borrow_mut().disabled_for += elapsed,
+                );
+                assert!(panel.borrow().light_at(100) > panel.borrow().light_at(10));
+            }
         }
     }
 }

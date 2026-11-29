@@ -23,3 +23,7 @@ fontique = { version = "0.11", default-features = false, features = ["fontconfig
 [dependencies.i-slint-core]
 version = "=1.18.1"
 default-features = false
+
+[dev-dependencies]
+# Exercise the Unix backlight adapters without requiring an AD5M device.
+libc = "0.2"
