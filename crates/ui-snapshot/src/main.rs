@@ -207,6 +207,7 @@ fn show(ui: &AppWindow, name: &str) {
     ui.set_prompt_shown(false);
     ui.set_locked(false);
     ui.set_filament_out(false);
+    ui.set_resume_needs_filament(false);
     ui.set_ambient(false);
     ui.set_toast_kind("".into());
     ui.set_screen("home".into());
@@ -1037,6 +1038,7 @@ fn show(ui: &AppWindow, name: &str) {
             ui.set_has_load_macros(true);
             ui.set_can_extrude(true);
             ui.set_filament_out(true);
+            ui.set_resume_needs_filament(true);
             ui.set_runout(true);
         }
         "estop" => {

@@ -215,6 +215,7 @@ pub enum Command {
         length: f32,
         speed: f32,
         heat: f32,
+        min_temp: f32,
     },
     /// Move the Z offset by this many mm, live (`SET_GCODE_OFFSET`).
     AdjustZ(f32),
@@ -468,6 +469,10 @@ pub async fn run(
                     }
                     other => other,
                 };
+                if matches!(cmd, Command::Resume) {
+                    let snap = state.snapshot();
+                    tracing::info!(filament_out = snap.filament_out, presence_missing = snap.resume_needs_filament, motion = ?snap.motion, "resume requested from screen");
+                }
                 predict(&mut state, &cmd);
                 let client = client.clone();
                 let ui = ui.clone();
@@ -2706,6 +2711,7 @@ fn gcode_for(cmd: &Command) -> Option<String> {
             length,
             speed,
             heat,
+            min_temp,
         } => {
             // Klipper refuses one extrude-only move longer than max_extrude_only_distance
             // (50 mm unless the config raises it): a long purge goes in 50 mm moves.
@@ -2715,8 +2721,14 @@ fn gcode_for(cmd: &Command) -> Option<String> {
             format!(
                 "{}SAVE_GCODE_STATE NAME=RIVET\nM83\n{}RESTORE_GCODE_STATE NAME=RIVET",
                 if *heat > 0.0 {
-                    // Heat and wait, then move the filament.
-                    format!("M109 S{heat:.0}\n")
+                    // Keep the requested target, but do not wait for settling.
+                    // Near Klipper's cold-extrusion limit, retain its full wait.
+                    let wait = (heat - 10.0).max(min_temp + 1.0);
+                    if wait < *heat {
+                        format!("M104 S{heat:.0}\nTEMPERATURE_WAIT SENSOR=extruder MINIMUM={wait:.1}\n")
+                    } else {
+                        format!("M109 S{heat:.0}\n")
+                    }
                 } else {
                     String::new()
                 },
@@ -3470,6 +3482,7 @@ fn push(ui: &slint::Weak<AppWindow>, s: Snapshot) {
         ui.set_axis_max_z(s.axis_max[2] as f32);
         ui.set_can_extrude(s.can_extrude);
         ui.set_filament_out(s.filament_out);
+        ui.set_resume_needs_filament(s.resume_needs_filament);
         ui.set_probe_range(s.probe_range.map_or(-1.0, |r| r as f32));
         ui.set_limit_velocity(s.max_velocity as f32);
         ui.set_limit_accel(s.max_accel as f32);
@@ -3722,6 +3735,7 @@ mod tests {
             length: -25.0,
             speed: 5.0,
             heat: 0.0,
+            min_temp: 170.0,
         })
         .unwrap();
         assert!(code.contains("M83") && code.contains("G1 E-25.0 F300"));
@@ -3731,14 +3745,35 @@ mod tests {
             length: 10.0,
             speed: 5.0,
             heat: 215.0,
+            min_temp: 170.0,
         })
         .unwrap();
-        assert!(code.starts_with("M109 S215\n") && code.contains("G1 E10.0 F300"));
+        assert!(code.starts_with("M104 S215\nTEMPERATURE_WAIT SENSOR=extruder MINIMUM=205.0\n"));
+        assert!(!code.contains("M109"));
+        assert!(code.contains("G1 E10.0 F300"));
+        // A raised cold-extrusion limit takes precedence over the ten-degree band.
+        let code = gcode_for(&Command::Extrude {
+            length: -25.0,
+            speed: 5.0,
+            heat: 250.0,
+            min_temp: 245.0,
+        })
+        .unwrap();
+        assert!(code.contains("MINIMUM=246.0"));
+        let code = gcode_for(&Command::Extrude {
+            length: 10.0,
+            speed: 5.0,
+            heat: 170.0,
+            min_temp: 170.0,
+        })
+        .unwrap();
+        assert!(code.starts_with("M109 S170\n"));
         // Longer than Klipper's default 50 mm: several moves.
         let code = gcode_for(&Command::Extrude {
             length: 150.0,
             speed: 5.0,
             heat: 0.0,
+            min_temp: 170.0,
         })
         .unwrap();
         assert_eq!(code.matches("G1 E50.0 F300").count(), 3);
@@ -3746,6 +3781,7 @@ mod tests {
             length: 120.0,
             speed: 5.0,
             heat: 0.0,
+            min_temp: 170.0,
         })
         .unwrap();
         assert_eq!(code.matches("G1 E40.0 F300").count(), 3);

@@ -492,6 +492,7 @@ export component AppWindow inherits Window {
 
     // Runout: the sensor sees no filament; the printer has load/unload macros.
     in property <bool> filament-out;
+    in property <bool> resume-needs-filament;
     in property <bool> has-load-macros;
     // The runout screen stays up from the pause it caused until the print goes on
     // or ends, also once new filament is in.
@@ -1555,7 +1556,7 @@ export component AppWindow inherits Window {
             progress: root.progress;
             has-load-macros: root.has-load-macros;
             can-extrude: root.can-extrude;
-            filament-back: !root.filament-out;
+            filament-back: !root.resume-needs-filament;
             unload => { root.run-gcode("UNLOAD_FILAMENT"); }
             load => { root.run-gcode("LOAD_FILAMENT"); }
             purge => { root.extrude(25, 5, 0); }

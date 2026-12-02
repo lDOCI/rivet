@@ -2,6 +2,26 @@
 
 Each release's section is also its description on GitHub. [Русский — ниже в каждом разделе.]
 
+## v0.1.16-alpha
+
+- Allow resuming after a filament-motion alarm when the presence switch sees
+  filament. Motion sensors still trigger the runout screen, but their stale
+  paused state no longer disables Resume. An enabled empty presence switch
+  continues to block the button.
+- Manual extrusion/retraction with heating now keeps the selected temperature
+  target and starts at 10 °C below it, bounded by Klipper's minimum extrusion
+  temperature. Targets at the minimum retain the full heating wait. This affects
+  Rivet's own manual moves; firmware LOAD_FILAMENT/UNLOAD_FILAMENT macros retain
+  their own heating sequences.
+- Log resume requests with presence and motion sensor state.
+
+**Русский.** Датчик движения больше не блокирует «Продолжить» после устранения
+заедания прутка. Отсутствие прутка по включённому датчику наличия по-прежнему
+блокирует кнопку. Ручная подача и втягивание с нагревом начинают движение за 10 °C
+до цели, с учётом минимальной температуры экструзии Klipper. При цели на самом
+минимуме сохранено полное ожидание нагрева. Макросы прошивки сохраняют собственный
+порядок нагрева. В лог добавлены запросы продолжения и состояние датчиков.
+
 ## v0.1.15-alpha
 
 - Fix missing completion sound on Z-Mod when MIDI_END is empty: Rivet now reads

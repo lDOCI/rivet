@@ -330,6 +330,9 @@ pub struct Snapshot {
     pub can_extrude: bool,
     /// A switched-on runout sensor sees no filament.
     pub filament_out: bool,
+    /// A presence switch reports missing filament. A motion sensor cannot
+    /// prove presence while paused and must not prevent a resume request.
+    pub resume_needs_filament: bool,
     /// Objects of the print (`exclude_object`), when the slicer labelled them.
     pub objects: Vec<PrintObject>,
     /// The first switch runout sensor: its name, switched on, sees filament.
@@ -2413,6 +2416,13 @@ impl PrinterState {
             cruise_ratio: self
                 .field("toolhead", "minimum_cruise_ratio")
                 .and_then(Value::as_f64),
+            resume_needs_filament: self.status.as_object().is_some_and(|objects| {
+                objects.iter().any(|(name, v)| {
+                    name.starts_with("filament_switch_sensor ")
+                        && v["enabled"].as_bool().unwrap_or(true)
+                        && v["filament_detected"].as_bool() == Some(false)
+                })
+            }),
             filament_out: self.status.as_object().is_some_and(|objects| {
                 objects.iter().any(|(name, v)| {
                     is_filament_sensor(name)
@@ -2684,6 +2694,33 @@ mod tests {
             "filament_switch_sensor runout_sensor": { "enabled": false }
         }));
         assert!(!st.snapshot().filament_out);
+    }
+
+    #[test]
+    fn motion_runout_does_not_deadlock_resume() {
+        let mut st = PrinterState::default();
+        st.apply_status(json!({
+            "print_stats": {"state": "paused"},
+            "filament_switch_sensor runout": {"enabled": true, "filament_detected": true},
+            "filament_motion_sensor encoder": {"enabled": true, "filament_detected": false}
+        }));
+        assert!(st.snapshot().filament_out);
+        assert!(!st.snapshot().resume_needs_filament);
+        st.apply_status(json!({
+            "filament_switch_sensor runout": {"filament_detected": false}
+        }));
+        assert!(st.snapshot().resume_needs_filament);
+        st.apply_status(json!({
+            "filament_switch_sensor runout": {"enabled": false}
+        }));
+        assert!(!st.snapshot().resume_needs_filament);
+
+        let mut motion_only = PrinterState::default();
+        motion_only.apply_status(json!({
+            "filament_motion_sensor encoder": {"enabled": true, "filament_detected": false}
+        }));
+        assert!(motion_only.snapshot().filament_out);
+        assert!(!motion_only.snapshot().resume_needs_filament);
     }
 
     #[test]
