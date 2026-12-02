@@ -71,7 +71,8 @@ pub fn test_gcode(settings: &Value) -> &'static str {
 
 /// Follow helper macros too: Z-Mod's end macro delegates to other macros.
 /// Treat conditional sound as firmware-owned; its own mute settings must win.
-pub fn end_print_has_sound(settings: &Value) -> bool {
+#[cfg(test)]
+fn end_print_has_sound(settings: &Value) -> bool {
     end_print_has_sound_with_state(settings, false)
 }
 
