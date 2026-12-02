@@ -2,7 +2,7 @@
 
 Each release's section is also its description on GitHub. [Русский — ниже в каждом разделе.]
 
-## Unreleased
+## v0.1.16-alpha
 
 - Allow resuming after a filament-motion alarm when the presence switch sees
   filament. Motion sensors still trigger the runout screen, but their stale
