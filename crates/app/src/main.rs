@@ -215,11 +215,14 @@ fn wire_callbacks(ui: &AppWindow, tx: &mpsc::UnboundedSender<Command>) {
     ui.on_motors_off(send(Command::MotorsOff));
     {
         let tx = tx.clone();
+        let weak = ui.as_weak();
         ui.on_extrude(move |length, speed, heat| {
+            let Some(ui) = weak.upgrade() else { return };
             let _ = tx.send(Command::Extrude {
                 length,
                 speed,
                 heat,
+                min_temp: ui.get_min_extrude_temp(),
             });
         });
     }
