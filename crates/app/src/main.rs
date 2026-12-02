@@ -16,7 +16,7 @@ fn main() -> anyhow::Result<()> {
     ));
     init_logging(&config);
     let url = moonraker_url(&config);
-    tracing::info!(%url, "starting Rivet");
+    tracing::info!(%url, version = env!("CARGO_PKG_VERSION"), "starting Rivet");
 
     #[cfg(feature = "fbdev")]
     fbdev_platform::init(fbdev_platform::Config::from_env())?;

@@ -627,18 +627,24 @@ pub async fn run(
                 if snap.print_state != last_print_state {
                     let running = |s: &str| matches!(s, "printing" | "paused");
                     if running(&last_print_state) && !running(&snap.print_state) {
+                        if snap.print_state == "complete" {
+                            tracing::info!(sounds = prefs::get(&prefs::SOUNDS), end_tune = prefs::get(&prefs::END_TUNE), "print completed: sound preferences");
+                        }
                         if snap.print_state == "complete" && prefs::sound_enabled() {
                             let client = client.clone();
                             tokio::spawn(async move {
                                 // Firmware END_PRINT may start a background MIDI player.
                                 // A second tune would fight it for the same PWM device.
                                 match sound_config(&client).await {
-                                    Ok(cfg) if !crate::sound::end_print_has_sound(&cfg) => {
-                                        if let Err(err) = play_sound(&client, &cfg).await {
-                                            tracing::warn!(%err, "end-of-print sound failed");
+                                    Ok(cfg) => {
+                                        let decision = cfg.completion();
+                                        tracing::info!(?decision, midi_end = cfg.midi_end(), muted = cfg.firmware_muted(), "completion sound decision");
+                                        if decision == crate::sound::Completion::Rivet {
+                                            if let Err(err) = play_sound(&client, &cfg).await {
+                                                tracing::warn!(%err, "end-of-print sound failed");
+                                            }
                                         }
                                     }
-                                    Ok(_) => tracing::debug!("end-of-print sound belongs to firmware"),
                                     Err(err) => tracing::warn!(%err, "cannot check firmware sound; skipping extra tune"),
                                 }
                             });
@@ -2460,7 +2466,7 @@ fn hex_color(hex: &str) -> slint::Color {
 }
 
 /// Read current macros: firmware updates and user edits can change audio ownership.
-async fn sound_config(client: &Client) -> Result<Value, moonraker::Error> {
+async fn sound_config(client: &Client) -> Result<crate::sound::Config, moonraker::Error> {
     let result = client
         .call_timeout(
             "printer.objects.query",
@@ -2468,11 +2474,20 @@ async fn sound_config(client: &Client) -> Result<Value, moonraker::Error> {
             SETUP_TIMEOUT,
         )
         .await?;
-    Ok(result["status"]["configfile"]["settings"].clone())
+    let settings = result["status"]["configfile"]["settings"].clone();
+    let status = if let Some(query) = crate::sound::runtime_query(&settings) {
+        client
+            .call_timeout("printer.objects.query", query, SETUP_TIMEOUT)
+            .await?["status"]
+            .clone()
+    } else {
+        Value::Null
+    };
+    Ok(crate::sound::Config { settings, status })
 }
 
-async fn play_sound(client: &Client, cfg: &Value) -> Result<(), moonraker::Error> {
-    let code = crate::sound::test_gcode(cfg);
+async fn play_sound(client: &Client, cfg: &crate::sound::Config) -> Result<(), moonraker::Error> {
+    let code = crate::sound::test_gcode(&cfg.settings);
     tracing::info!(%code, "playing printer sound");
     client.gcode(code).await
 }
@@ -2777,6 +2792,11 @@ async fn execute(
         Command::Gcode(script) => client.gcode(script).await,
         Command::TestSound => {
             let cfg = sound_config(client).await?;
+            if cfg.firmware_muted() {
+                tracing::info!("sound test skipped: firmware MIDI is muted");
+                let _ = ui.upgrade_in_event_loop(|ui| ui.set_toast_kind("sound-muted".into()));
+                return Ok(());
+            }
             play_sound(client, &cfg).await
         }
         Command::SetTimelapse(on) => {

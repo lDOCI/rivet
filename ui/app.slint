@@ -1745,6 +1745,7 @@ export component AppWindow inherits Window {
         width: root.width - Tokens.rail-width - 2 * Tokens.pad;
         text: root.toast-kind == "not-connected" ? @tr("No connection to the printer")
             : root.toast-kind == "timeout" ? @tr("The printer did not answer")
+            : root.toast-kind == "sound-muted" ? @tr("Sound is muted in the printer firmware")
             : root.toast-detail;
         dismissed => { root.toast-kind = ""; }
     }

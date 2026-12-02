@@ -120,6 +120,9 @@ msgstr "Сообщения"
 msgid "Emergency stop"
 msgstr "Аварийная остановка"
 
+msgid "Sound is muted in the printer firmware"
+msgstr "Звук заглушён в прошивке принтера"
+
 msgid "Stop"
 msgstr "Стоп"
 

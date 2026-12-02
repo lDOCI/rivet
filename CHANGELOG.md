@@ -2,6 +2,26 @@
 
 Each release's section is also its description on GitHub. [Русский — ниже в каждом разделе.]
 
+## v0.1.15-alpha
+
+- Fix missing completion sound on Z-Mod when MIDI_END is empty: Rivet now reads
+  the saved melody setting instead of treating the conditional firmware call as
+  an active tune. Configured firmware and custom end sounds retain ownership to
+  avoid two players competing for the speaker.
+- Read Z-Mod's current MIDI mute state. The sound test shows a message when the
+  firmware has muted playback, without changing MUTE automatically. Use the
+  bundled short Tone1.mid for Z-Mod tests and Rivet's completion signal.
+- Log the Rivet version, completion sound preferences and playback decision to
+  make future sound reports diagnosable. Klipper Mod keeps its existing path.
+
+**Русский.** Исправлен пропуск сигнала окончания на Z-Mod при пустом MIDI_END:
+Rivet учитывает сохранённую настройку мелодии. Если звук уже предусмотрен
+прошивкой или пользовательским макросом, второй плеер не запускается. При MUTE
+кнопка «Тест» сообщает, что звук заглушён прошивкой; сам MUTE не меняется.
+Для теста и собственного сигнала Rivet на Z-Mod используется короткий Tone1.mid.
+В лог добавлены версия Rivet, настройки и решение о воспроизведении.
+Путь Klipper Mod сохранён. Проверки кода пройдены; проверка на принтере предстоит.
+
 ## v0.1.14-alpha
 
 - Initialize AD5M backlight power on every Rivet launch, including watchdog and
