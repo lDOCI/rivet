@@ -10,7 +10,8 @@ pub mod screen;
 mod snap;
 pub mod touch_state;
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", all(test, unix)))]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod framebuffer;
 #[cfg(target_os = "linux")]
 mod platform;

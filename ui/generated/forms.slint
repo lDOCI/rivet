@@ -912,7 +912,9 @@ export component ShaperForm inherits FormScreen {
     in property <int> axes-sel: 0;
     // Измерить
     in property <bool> measure-shown: true;
+    in property <string> measure-title;
     in property <string> measure-sub: @tr("don't touch the printer while it measures");
+    in property <string> measure-tone;
     in property <bool> measure-enabled: true;
     // Последний замер
     in property <bool> last-shown: true;
@@ -936,7 +938,7 @@ export component ShaperForm inherits FormScreen {
         { kind: "info", key: "x", title: @tr("X axis"), sub: root.x-sub, shown: root.x-shown, value: root.x-value },
         { kind: "info", key: "y", title: @tr("Y axis"), sub: root.y-sub, shown: root.y-shown, value: root.y-value },
         { kind: "seg", key: "axes", title: @tr("What to measure"), sub: root.axes-sub, shown: root.axes-shown, opts: [@tr("Both axes"), "X", "Y"], sel: root.axes-sel },
-        { kind: "action", key: "measure", title: @tr("Measure"), sub: root.measure-sub, shown: root.measure-shown, tone: "accent", on: root.measure-enabled },
+        { kind: "action", key: "measure", title: root.measure-title, sub: root.measure-sub, shown: root.measure-shown, tone: root.measure-tone, on: root.measure-enabled },
         { kind: "link", key: "last", title: @tr("Last measurement"), sub: root.last-sub, shown: root.last-shown, value: root.last-value },
         { kind: "action", key: "noise", title: @tr("Check the sensor"), sub: root.noise-sub, shown: root.noise-shown, on: root.noise-enabled }
     ];

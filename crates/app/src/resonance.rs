@@ -18,6 +18,8 @@ const F_HI: f64 = 150.0;
 
 struct Data {
     log: Resonance,
+    progress: crate::sweep_progress::Progress,
+    sweep_seconds: f64,
     /// X, Y, belt A, belt B, as read from the CSVs.
     psd: [Option<Psd>; 4],
     /// The measured range (resonance_tester min_freq..max_freq).
@@ -30,6 +32,8 @@ struct Data {
 static DATA: LazyLock<Mutex<Data>> = LazyLock::new(|| {
     Mutex::new(Data {
         log: Resonance::default(),
+        progress: Default::default(),
+        sweep_seconds: 128.33,
         psd: Default::default(),
         range: (5.0, 133.33),
         aspect: 1.2,
@@ -41,12 +45,39 @@ static DATA: LazyLock<Mutex<Data>> = LazyLock::new(|| {
 pub fn feed(line: &str) {
     if let Ok(mut d) = DATA.lock() {
         d.log.feed(line);
+        d.progress.feed(line, std::time::Instant::now());
     }
 }
 
 pub fn set_range(lo: f64, hi: f64) {
     if let Ok(mut d) = DATA.lock() {
         d.range = (lo, hi);
+    }
+}
+
+pub fn set_sweep_seconds(seconds: f64) {
+    if let Ok(mut d) = DATA.lock() {
+        d.sweep_seconds = seconds;
+    }
+}
+pub fn begin_progress() {
+    if let Ok(mut d) = DATA.lock() {
+        let (lo, hi) = d.range;
+        let seconds = d.sweep_seconds;
+        d.progress.begin(lo, hi, seconds);
+    }
+}
+pub fn finish_progress() {
+    if let Ok(mut d) = DATA.lock() {
+        d.progress.finish();
+    }
+}
+pub fn show_progress(ui: &AppWindow) {
+    if let Ok(d) = DATA.lock() {
+        let (phase, left, axis) = d.progress.view(std::time::Instant::now());
+        ui.set_shaper_progress(phase.into());
+        ui.set_shaper_seconds_left(left);
+        ui.set_shaper_progress_axis(axis.into());
     }
 }
 

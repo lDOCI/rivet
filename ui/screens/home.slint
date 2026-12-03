@@ -30,9 +30,9 @@ component HeaterRow inherits Rectangle {
             spacing: 2px;
             Text { text: root.name; color: Tokens.text; font-size: Tokens.row-title; font-weight: 700; }
             Text {
-                text: root.target > 0 ? @tr("target {}°", round(root.target)) : @tr("not heating");
-                color: Tokens.text-dim;
-                font-size: Tokens.caption;
+                text: root.target > 0 ? round(root.current) + "° / " + round(root.target) + "°" : @tr("not heating");
+                color: root.target > 0 ? Tokens.text-2 : Tokens.text-dim;
+                font-size: root.target > 0 ? 17px : Tokens.caption;
             }
         }
     }

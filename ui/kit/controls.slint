@@ -75,6 +75,8 @@ export component PrimaryButton inherits Rectangle {
     in property <string> text;
     in property <string> sub;
     in property <bool> enabled: true;
+    // Readable process status while the action itself remains unavailable.
+    in property <bool> status;
     callback clicked;
     min-height: Tokens.touch-primary;
     border-radius: Tokens.r-m;
@@ -87,15 +89,15 @@ export component PrimaryButton inherits Rectangle {
         spacing: 2px;
         Text {
             text: root.text;
-            color: root.enabled ? Tokens.accent-ink : Tokens.text-faint;
+            color: root.status ? Tokens.text : root.enabled ? Tokens.accent-ink : Tokens.text-faint;
             font-size: Tokens.row-title;
             font-weight: 800;
             horizontal-alignment: center;
         }
         if root.sub != "": Text {
             text: root.sub;
-            color: root.enabled ? Tokens.accent-ink : Tokens.text-faint;
-            opacity: 0.75;
+            color: root.status ? Tokens.text-2 : root.enabled ? Tokens.accent-ink : Tokens.text-faint;
+            opacity: root.status ? 1 : 0.75;
             font-size: 13px;
             horizontal-alignment: center;
         }

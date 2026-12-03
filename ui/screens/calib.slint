@@ -23,6 +23,7 @@ export component BedMeshScreen inherits Rectangle {
     in property <bool> printing;
     // The bed's heat for probing, °C.
     in property <int> bed-temp: 60;
+    in property <float> bed-now;
     callback probe;
     callback edit-bed;
     callback open-profiles;
@@ -100,7 +101,7 @@ export component BedMeshScreen inherits Rectangle {
             Rectangle { vertical-stretch: 1; }
             LinkRow {
                 title: @tr("Bed heat");
-                value: root.bed-temp + "°";
+                value: round(root.bed-now) + "° / " + root.bed-temp + "°";
                 clicked => { root.edit-bed(); }
             }
             PrimaryButton {

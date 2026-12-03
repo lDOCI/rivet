@@ -2,6 +2,32 @@
 
 Each release's section is also its description on GitHub. [Русский — ниже в каждом разделе.]
 
+## v0.1.18-alpha
+
+- Keep framebuffer page zero synchronized after display page flips. Z-Mod's web
+  screen reads that fixed page, which could previously remain on an older menu
+  while the physical display showed the next one. Hardware page flipping is
+  retained. The mirror also works after fallback to a single visible page.
+- Show current / selected bed temperature on the bed-mesh screen. On Home,
+  current / target temperatures are more prominent while the heaters are on.
+- Show an estimated countdown for the current vibration sweep, anchored to
+  Klipper's frequency messages and configured sweep speed. Preparation,
+  finishing and shaper calculation have separate states; reaching zero never
+  claims that calibration has completed. The status text stays readable while
+  the measurement button remains unavailable.
+- Add file-backed multi-page framebuffer regression coverage, a sweep-state
+  test, a UI check against repeated measurement starts, and review snapshots.
+  Physical printer and live web-stream verification remain pending.
+
+**Русский.** Первая видеостраница теперь обновляется вместе с видимым кадром:
+трансляция Z-Mod больше не должна оставаться на старом меню из-за переключения
+буферов Rivet. Переключение видеостраниц сохранено, учтён и переход к одному
+буферу. На экране сетки показаны текущая и выбранная температуры стола, на
+главной — более заметная пара текущей и целевой температур при нагреве.
+В замере вибраций добавлен оценочный отсчёт для текущей оси, подготовка и расчёт
+показаны отдельно. Контраст статуса повышен, повторный запуск остаётся
+заблокированным. Проверка на физическом принтере и живой трансляции предстоит.
+
 ## v0.1.17-alpha
 
 - Manual feed/retract and the filament wizard suspend enabled switch and motion

@@ -117,20 +117,22 @@ component FormItem inherits VerticalLayout {
         selected: root.r.sel;
         picked(i) => { root.picked(root.r.key, i); }
     }
-    if root.r.shown && root.r.kind == "action" && root.r.tone == "accent" && root.r.value == "": PrimaryButton {
+    if root.r.shown && root.r.kind == "action" && (root.r.tone == "accent" || root.r.tone == "status") && root.r.value == "": PrimaryButton {
         text: root.r.title;
         sub: root.r.sub;
         enabled: root.r.on;
+        status: root.r.tone == "status";
         clicked => { root.activate(root.r.key); }
     }
     // With a square icon button beside it (its key in `value`, enabled by `changed`).
-    if root.r.shown && root.r.kind == "action" && root.r.tone == "accent" && root.r.value != "": HorizontalLayout {
+    if root.r.shown && root.r.kind == "action" && (root.r.tone == "accent" || root.r.tone == "status") && root.r.value != "": HorizontalLayout {
         spacing: 8px;
         PrimaryButton {
             horizontal-stretch: 1;
             text: root.r.title;
             sub: root.r.sub;
             enabled: root.r.on;
+            status: root.r.tone == "status";
             clicked => { root.activate(root.r.key); }
         }
         Rectangle {
@@ -145,7 +147,7 @@ component FormItem inherits VerticalLayout {
             side-ta := TouchArea { enabled: root.r.changed; clicked => { root.activate(root.r.value); } }
         }
     }
-    if root.r.shown && root.r.kind == "action" && root.r.tone != "accent": ActionRow {
+    if root.r.shown && root.r.kind == "action" && root.r.tone != "accent" && root.r.tone != "status": ActionRow {
         title: root.r.title;
         sub: root.r.sub;
         danger: root.r.tone == "danger";
