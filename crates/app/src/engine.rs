@@ -372,6 +372,7 @@ pub async fn run(
     // The nozzle heated by hand to extrude: off on its own a while after the
     // last extrusion, so it is not left hot and forgotten.
     let mut cool_at: Option<Instant> = None;
+    let mut extrusion_active = false;
     let mut cool_shown_minutes = -1;
     // Motors still after homing: off after two minutes (see model::MotorIdle).
     let mut motors_idle = model::MotorIdle::default();
@@ -449,10 +450,19 @@ pub async fn run(
                     }
                     _ => {}
                 }
-                if matches!(cmd, Command::Extrude { .. })
-                    && !matches!(state.snapshot().print_state.as_str(), "printing" | "paused")
-                {
-                    cool_at = Some(Instant::now() + NOZZLE_AUTO_OFF);
+                let extrusion = matches!(cmd, Command::Extrude { .. });
+                if extrusion_active && matches!(cmd, Command::Resume) {
+                    tracing::debug!("waiting for manual filament motion before allowing resume");
+                    continue;
+                }
+                if extrusion {
+                    if extrusion_active {
+                        tracing::debug!("ignoring repeated manual extrusion while motor is busy");
+                        continue;
+                    }
+                    extrusion_active = true;
+                    cool_at = None;
+                    let _ = ui.upgrade_in_event_loop(|ui| ui.set_extrude_busy(true));
                 }
                 match &cmd {
                     Command::HomeAll => parked = true,
@@ -479,7 +489,11 @@ pub async fn run(
                 let thumbs = thumbs.clone();
                 let resync = resync_tx.clone();
                 tokio::spawn(async move {
-                    if let Err(err) = execute(&client, &cmd, &ui, &thumbs).await {
+                    let result = execute(&client, &cmd, &ui, &thumbs).await;
+                    if extrusion {
+                        let _ = resync.send(Internal::ExtrusionFinished);
+                    }
+                    if let Err(err) = result {
                         tracing::warn!(?cmd, %err, "command failed");
                         let _ = resync.send(Internal::Resync);
                         if let moonraker::Error::Rpc { message, .. } = &err {
@@ -495,6 +509,13 @@ pub async fn run(
             }
             Some(internal) = resync_rx.recv() => match internal {
                 Internal::Resync => resync_status(&client, &mut state).await,
+                Internal::ExtrusionFinished => {
+                    extrusion_active = false;
+                    let _ = ui.upgrade_in_event_loop(|ui| ui.set_extrude_busy(false));
+                    if !matches!(state.snapshot().print_state.as_str(), "printing" | "paused") {
+                        cool_at = Some(Instant::now() + NOZZLE_AUTO_OFF);
+                    }
+                }
                 Internal::ResumeDryer(end, temp) => {
                     dryer = Some((end, temp));
                     dryer_shown_minutes = -2;
@@ -862,6 +883,8 @@ fn restart_self(why: &str) {
 enum Internal {
     /// A drying session that was running when Rivet stopped: end time, °C.
     ResumeDryer(SystemTime, f32),
+    /// Manual motion has stopped and its sensor state has been restored.
+    ExtrusionFinished,
     /// A command failed: read the real values back.
     Resync,
     /// Klipper's reason a command failed, for the console.
@@ -2719,7 +2742,7 @@ fn gcode_for(cmd: &Command) -> Option<String> {
             let step = length / moves;
             let feed = speed * 60.0;
             format!(
-                "{}SAVE_GCODE_STATE NAME=RIVET\nM83\n{}RESTORE_GCODE_STATE NAME=RIVET",
+                "{}SAVE_GCODE_STATE NAME=RIVET\nM83\n{}M400\nRESTORE_GCODE_STATE NAME=RIVET",
                 if *heat > 0.0 {
                     // Keep the requested target, but do not wait for settling.
                     // Near Klipper's cold-extrusion limit, retain its full wait.
@@ -2770,15 +2793,47 @@ async fn execute(
     ui: &slint::Weak<AppWindow>,
     thumbs: &Arc<Thumbs>,
 ) -> Result<(), moonraker::Error> {
-    // Heating first takes a while: the button shows it and takes no more taps.
-    if let Command::Extrude { heat, .. } = cmd {
-        if *heat > 0.0 {
-            let code = gcode_for(cmd).unwrap_or_default();
-            let _ = ui.upgrade_in_event_loop(|ui| ui.set_extrude_busy(true));
-            let result = client.gcode(&code).await;
-            let _ = ui.upgrade_in_event_loop(|ui| ui.set_extrude_busy(false));
-            return result;
+    if matches!(cmd, Command::Extrude { .. }) {
+        let objects = client
+            .call_timeout("printer.objects.list", Value::Null, SETUP_TIMEOUT)
+            .await?;
+        let sensor_objects = objects
+            .get("objects")
+            .filter(|v| v.is_array())
+            .ok_or_else(|| moonraker::Error::Rpc {
+                code: 400,
+                message: "Missing printer object list before manual filament motion".into(),
+            })?;
+        let status = client
+            .call_timeout(
+                "printer.objects.query",
+                crate::filament::query(sensor_objects),
+                SETUP_TIMEOUT,
+            )
+            .await?;
+        let sensors = crate::filament::enabled(&status["status"])?;
+        let sensor_command = crate::filament::command(&status["status"])?;
+        let code = format!(
+            "{}{}{}",
+            crate::filament::suspend(&sensors, sensor_command),
+            gcode_for(cmd).unwrap_or_default(),
+            crate::filament::restore(&sensors, sensor_command)
+        );
+        tracing::info!(
+            ?sensors,
+            "manual filament motion: suspending enabled sensors until motor stops"
+        );
+        let result = client.gcode(&code).await;
+        if result.is_err() && !sensors.is_empty() {
+            // A G-code error aborts the remaining script, including restoration.
+            if let Err(err) = client
+                .gcode(&crate::filament::restore(&sensors, sensor_command))
+                .await
+            {
+                tracing::warn!(%err, "cannot restore filament sensors after failed manual motion");
+            }
         }
+        return result;
     }
     if let Some(code) = gcode_for(cmd) {
         return client.gcode(&code).await;
@@ -3739,6 +3794,7 @@ mod tests {
         })
         .unwrap();
         assert!(code.contains("M83") && code.contains("G1 E-25.0 F300"));
+        assert!(code.ends_with("G1 E-25.0 F300\nM400\nRESTORE_GCODE_STATE NAME=RIVET"));
         assert!(!code.contains("M109"));
         // A cold nozzle: heat and wait first.
         let code = gcode_for(&Command::Extrude {

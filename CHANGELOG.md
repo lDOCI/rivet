@@ -2,6 +2,29 @@
 
 Each release's section is also its description on GitHub. [Русский — ниже в каждом разделе.]
 
+## v0.1.17-alpha
+
+- Manual feed/retract and the filament wizard suspend enabled switch and motion
+  sensors until physical motion finishes, then restore their previous state.
+  Sensor names come from Klipper, for both Z-Mod and Klipper Mod. Firmware
+  wrappers are bypassed via their configured original command so temporary
+  changes do not become saved preferences. Already disabled sensors stay off.
+- Wait for actual motor completion (M400) before restoring G-code/sensor state or
+  unlocking the controls. Repeat moves, wizard completion and Resume wait too.
+  The five-minute nozzle timeout now starts after manual motion finishes.
+- If a manual G-code script fails, attempt to restore the suspended sensors and
+  log any restoration failure. Manual moves are refused during an active print;
+  pause it first. Emergency stop remains available.
+
+**Русский.** Ручная подача, втягивание и мастер замены временно приостанавливают
+срабатывания включённых датчиков наличия и движения до остановки мотора, затем
+возвращают прежнее состояние. Общий путь работает с реальными датчиками обоих
+модов; сохранённые настройки не меняются. Добавлено ожидание M400; повторная
+подача, завершение мастера и продолжение печати ждут остановки мотора. Отсчёт
+автоотключения сопла начинается после движения. При ошибке выполняется попытка
+восстановить датчики. Ручная подача во время активной печати требует паузы.
+Проверка на физическом принтере предстоит.
+
 ## v0.1.16-alpha
 
 - Allow resuming after a filament-motion alarm when the presence switch sees
