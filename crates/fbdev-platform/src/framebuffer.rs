@@ -242,6 +242,11 @@ impl Framebuffer {
 
     /// Show `page` (0 or 1) and wait for the next vertical blank if supported.
     fn pan(&mut self, page: u32) -> io::Result<()> {
+        #[cfg(test)]
+        if self.file.metadata()?.is_file() {
+            self.front = page;
+            return Ok(());
+        }
         let fd = self.file.as_raw_fd();
         let mut var = self.var;
         var.xoffset = 0;
@@ -336,12 +341,23 @@ impl Framebuffer {
         };
         let Some(dirty) = dirty else { return };
 
+        self.present(dirty);
+    }
+
+    fn present(&mut self, dirty: Rect) {
         if self.double_buffered {
             let target = 1 - self.front;
             let rect = self.prev_dirty.map_or(dirty, |p| dirty.union(p));
             self.copy_to_page(rect, target);
             match self.pan(target) {
-                Ok(()) => self.prev_dirty = Some(dirty),
+                Ok(()) => {
+                    self.prev_dirty = Some(dirty);
+                    // Z-Mod's web screen reads page zero at a fixed offset.
+                    // Keep it current after the flip, while page one is visible.
+                    if target != 0 {
+                        self.copy_to_page(dirty, 0);
+                    }
+                }
                 Err(err) => {
                     // Flipping stopped working: fall back to drawing on the
                     // visible page directly from the RAM frame.
@@ -355,6 +371,9 @@ impl Framebuffer {
         } else {
             let front = self.front;
             self.copy_to_page(dirty, front);
+            if front != 0 {
+                self.copy_to_page(dirty, 0);
+            }
         }
     }
 }
@@ -365,5 +384,94 @@ impl Drop for Framebuffer {
         unsafe {
             libc::munmap(self.map.as_ptr().cast(), self.map_len);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn page_zero_matches_visible_frame_after_every_flip_and_partial_redraw() {
+        let path = std::env::temp_dir().join(format!("rivet-fb-mirror-{}", std::process::id()));
+        let file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .open(&path)
+            .unwrap();
+        std::fs::remove_file(&path).unwrap();
+        file.set_len(32).unwrap();
+        // Two 2x2 BGRX pages, backed by an ordinary file rather than an LCD.
+        let ptr = unsafe {
+            libc::mmap(
+                std::ptr::null_mut(),
+                32,
+                libc::PROT_READ | libc::PROT_WRITE,
+                libc::MAP_SHARED,
+                file.as_raw_fd(),
+                0,
+            )
+        };
+        assert_ne!(ptr, libc::MAP_FAILED);
+        let mut fb = Framebuffer {
+            file,
+            map: NonNull::new(ptr.cast()).unwrap(),
+            map_len: 32,
+            var: FbVarScreeninfo::default(),
+            width: 2,
+            height: 2,
+            stride_bytes: 8,
+            format: PixelFormat::Bgrx8888,
+            back: vec![0; 4],
+            double_buffered: true,
+            front: 0,
+            prev_dirty: None,
+            full_copy: false,
+        };
+        for (frame, index) in [0, 3, 1, 2, 0].into_iter().enumerate() {
+            fb.back[index] = (frame + 1) as u32;
+            let x = index % 2;
+            let y = index / 2;
+            fb.present(Rect {
+                x0: x,
+                y0: y,
+                x1: x + 1,
+                y1: y + 1,
+            });
+            // Exactly the first-page read performed by Z-Mod's screen service.
+            let page_zero = unsafe { std::slice::from_raw_parts(fb.map.as_ptr().cast::<u32>(), 4) };
+            let visible = unsafe {
+                std::slice::from_raw_parts(
+                    fb.map.as_ptr().cast::<u32>().add(fb.front as usize * 4),
+                    4,
+                )
+            };
+            assert_eq!(
+                page_zero,
+                fb.back.as_slice(),
+                "web view stale after frame {frame}"
+            );
+            assert_eq!(
+                visible,
+                fb.back.as_slice(),
+                "physical frame differs at {frame}"
+            );
+            assert_eq!(fb.front, if frame % 2 == 0 { 1 } else { 0 });
+        }
+        // If panning later becomes unavailable with page one visible, keep
+        // the first-page reader synchronized in single-page fallback too.
+        fb.double_buffered = false;
+        fb.back[3] = 99;
+        fb.present(Rect {
+            x0: 1,
+            y0: 1,
+            x1: 2,
+            y1: 2,
+        });
+        let pages = unsafe { std::slice::from_raw_parts(fb.map.as_ptr().cast::<u32>(), 8) };
+        assert_eq!(&pages[..4], fb.back.as_slice());
+        assert_eq!(&pages[4..], fb.back.as_slice());
+        assert_eq!(fb.front, 1);
     }
 }

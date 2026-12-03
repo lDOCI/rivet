@@ -2442,3 +2442,15 @@ msgstr "Избранных пока нет. Отметьте звёздочко�
 
 msgid "Heating / moving filament…"
 msgstr "Нагрев / перемещение прутка…"
+
+msgid "Preparing…"
+msgstr "Подготовка…"
+
+msgid "Calculating…"
+msgstr "Расчёт…"
+
+msgid "Finishing sweep…"
+msgstr "Завершение замера…"
+
+msgid "Estimated time for this axis · don't touch the printer"
+msgstr "Оценка времени для этой оси · не трогайте принтер"

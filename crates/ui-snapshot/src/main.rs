@@ -199,11 +199,46 @@ fn main() -> anyhow::Result<()> {
 /// Put the window into the state a snapshot name stands for. The overlay ones
 /// sit on top of a real screen.
 fn show(ui: &AppWindow, name: &str) {
+    // Review states use the real screens with representative live values.
+    let base = match name {
+        "home-heating" => Some("home"),
+        "bed-mesh-heating" => Some("bed-mesh"),
+        "shaper-measuring" | "shaper-calculating" => Some("shaper"),
+        _ => None,
+    };
+    if let Some(base) = base {
+        show(ui, base);
+        ui.set_extruder_temp(187.0);
+        ui.set_extruder_target(240.0);
+        ui.set_bed_temp(38.0);
+        ui.set_bed_target(60.0);
+        if name == "bed-mesh-heating" {
+            ui.set_level_bed(60);
+            ui.set_calib_busy(true);
+        } else if name.starts_with("shaper-") {
+            ui.set_calib_busy(true);
+            ui.set_shaper_progress(
+                if name == "shaper-measuring" {
+                    "sweep"
+                } else {
+                    "calculating"
+                }
+                .into(),
+            );
+            ui.set_shaper_progress_axis("X".into());
+            ui.set_shaper_seconds_left(72);
+        }
+        return;
+    }
     // The default theme unless the scene picks another.
     rivet::theme::apply(ui, 0, 0);
     ui.set_link_state("ready".into());
     ui.set_overlay("".into());
     ui.set_runout(false);
+    ui.set_calib_busy(false);
+    ui.set_shaper_progress("".into());
+    ui.set_shaper_seconds_left(-1);
+    ui.set_shaper_progress_axis("".into());
     ui.set_prompt_shown(false);
     ui.set_locked(false);
     ui.set_filament_out(false);

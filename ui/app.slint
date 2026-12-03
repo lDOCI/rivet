@@ -685,6 +685,9 @@ export component AppWindow inherits Window {
     in property <string> shaper-taken;
     // One resonance sweep, minutes (from resonance_tester).
     in property <int> sweep-minutes: 2;
+    in property <string> shaper-progress;
+    in property <string> shaper-progress-axis;
+    in property <int> shaper-seconds-left: -1;
     // Curves for a plot of these proportions.
     callback draw-resonance(float);
     callback refresh-calib();
@@ -1031,6 +1034,7 @@ export component AppWindow inherits Window {
             busy: root.calib-busy;
             printing: root.busy;
             bed-temp: root.level-bed;
+            bed-now: root.bed-temp;
             probe => { root.calibrate(root.level-gcode(root.level-bed)); }
             edit-bed => { root.open-number("level-bed", @tr("Bed, °C"), 40, root.bed-limit, root.level-bed, 0); }
             open-profiles => { root.screen = "mesh-profiles"; }
@@ -1082,10 +1086,16 @@ export component AppWindow inherits Window {
             // Measuring needs an accelerometer.
             axes-shown: root.calib-has-accel;
             axes-sel: root.shaper-axes;
+            measure-tone: root.shaper-progress != "" ? "status" : "accent";
+            measure-title: root.shaper-progress == "preparing" ? @tr("Preparing…")
+                : root.shaper-progress == "calculating" ? @tr("Calculating…")
+                : root.shaper-progress == "waiting" ? @tr("Finishing sweep…")
+                : root.shaper-progress == "sweep" ? (root.shaper-progress-axis != "" ? root.shaper-progress-axis + " · " : "") + "~" + Format.countdown(root.shaper-seconds-left)
+                : @tr("Measure");
             measure-shown: root.calib-has-accel;
             measure-enabled: !root.calib-busy && !root.busy;
             noise-shown: root.calib-has-accel;
-            measure-sub: root.calib-busy ? @tr("measuring… don't touch the printer") : @tr("~{} min · don't touch the printer", (root.shaper-axes == 0 ? 2 : 1) * root.sweep-minutes);
+            measure-sub: root.shaper-progress == "sweep" ? @tr("Estimated time for this axis · don't touch the printer") : root.calib-busy ? @tr("measuring… don't touch the printer") : @tr("~{} min · don't touch the printer", (root.shaper-axes == 0 ? 2 : 1) * root.sweep-minutes);
             last-shown: root.shaper-result[0].shown || root.shaper-result[1].shown;
             last-value: root.shaper-taken;
             back => { root.screen = "calibrate"; }

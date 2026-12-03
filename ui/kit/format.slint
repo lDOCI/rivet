@@ -7,6 +7,12 @@ export global Format {
         return v >= 1000 ? floor(round(v) / 1000) + " " + (mod(round(v), 1000) < 100 ? "0" : "") + (mod(round(v), 1000) < 10 ? "0" : "") + mod(round(v), 1000) : "" + round(v);
     }
 
+    pure callback countdown(int) -> string;
+    countdown(seconds) => {
+        return (floor(max(0, seconds) / 60) < 10 ? "0" : "") + floor(max(0, seconds) / 60)
+            + ":" + (mod(max(0, seconds), 60) < 10 ? "0" : "") + mod(max(0, seconds), 60);
+    }
+
     pure callback duration(int) -> string;
     duration(minutes) => {
         // "3 h 05 min": minutes in two digits once there are hours (the prototype's way).

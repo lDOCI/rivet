@@ -2932,6 +2932,9 @@ async fn execute(
         Command::Calibrate(script) => {
             let shaper = script.contains("SHAPER_CALIBRATE");
             let resonance = shaper || script.contains("TEST_RESONANCES");
+            if shaper {
+                crate::resonance::begin_progress();
+            }
             let _ = ui.upgrade_in_event_loop(|ui| ui.set_calib_busy(true));
             // The screen stays on while it runs (a PID test of the bed alone may
             // pass ten minutes, both heaters twenty).
@@ -2951,6 +2954,9 @@ async fn execute(
                 crate::resonance::load();
                 crate::resonance::load_latest(std::path::Path::new(KLIPPER_TMP));
                 crate::resonance::show(ui);
+            }
+            if shaper {
+                crate::resonance::finish_progress();
             }
             let fitted = shaper && result.is_ok() && crate::resonance::has_shapers();
             let _ = ui.upgrade_in_event_loop(move |ui| {
@@ -3491,6 +3497,7 @@ fn update_rows(
 
 fn push(ui: &slint::Weak<AppWindow>, s: Snapshot) {
     let _ = ui.upgrade_in_event_loop(move |ui| {
+        crate::resonance::show_progress(&ui);
         let link = match (s.connection, s.klippy) {
             (Connection::Connected, Klippy::Ready) => "ready",
             (Connection::Connected, Klippy::Startup) => "startup",

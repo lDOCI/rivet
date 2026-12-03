@@ -212,7 +212,7 @@ en = { "Ось X" = "X axis", "Ось Y" = "Y axis", "из printer.cfg" = "from 
 r0 = { name = "x", data = ["value"] }
 r1 = { name = "y", data = ["value"] }
 r2 = "axes"
-r3 = "measure"
+r3 = { name = "measure", data = ["title", "tone"] }
 r4 = "last"
 r5 = "noise"
 
