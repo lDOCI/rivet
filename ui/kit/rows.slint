@@ -87,7 +87,7 @@ export component ActionRow inherits Rectangle {
     background: ta.pressed ? Tokens.surface-2 : Tokens.surface-1;
     accessible-role: button;
     accessible-label: root.title;
-    accessible-action-default => { root.clicked(); }
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
     VerticalLayout {
         padding-left: 18px;
         padding-right: 18px;

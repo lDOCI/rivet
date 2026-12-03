@@ -457,6 +457,7 @@ export component RunoutScreen inherits Rectangle {
     in property <bool> has-load-macros;
     // Klipper lets the extruder move (hot enough).
     in property <bool> can-extrude;
+    in property <bool> busy;
     // The sensor sees filament again.
     in property <bool> filament-back;
     callback unload;
@@ -513,12 +514,14 @@ export component RunoutScreen inherits Rectangle {
             spacing: 8px;
             if root.has-load-macros: RunoutStep {
                 number: "1";
+                enabled: !root.busy;
                 title: @tr("Unload what is left");
                 sub: @tr("heat and pull the broken end out");
                 clicked => { root.unload(); }
             }
             if root.has-load-macros: RunoutStep {
                 number: "2";
+                enabled: !root.busy;
                 title: @tr("Load a new strand");
                 sub: @tr("heat and feed it to the nozzle");
                 clicked => { root.load(); }
@@ -527,7 +530,7 @@ export component RunoutScreen inherits Rectangle {
                 number: root.has-load-macros ? "3" : "1";
                 title: @tr("Purge the nozzle");
                 sub: root.can-extrude ? @tr("25 mm, until the colour runs clean") : @tr("the nozzle is not hot enough yet");
-                enabled: root.can-extrude;
+                enabled: root.can-extrude && !root.busy;
                 clicked => { root.purge(); }
             }
             Rectangle { vertical-stretch: 1; }
@@ -535,7 +538,7 @@ export component RunoutScreen inherits Rectangle {
                 min-height: 80px;
                 text: @tr("Resume print");
                 sub: root.filament-back ? "" : @tr("the sensor sees no filament yet");
-                enabled: root.filament-back;
+                enabled: root.filament-back && !root.busy;
                 clicked => { root.resume(); }
             }
         }

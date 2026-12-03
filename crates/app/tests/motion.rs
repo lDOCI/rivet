@@ -48,4 +48,19 @@ fn motion_and_extruder() {
     tap(&ui, "Extrude");
     tap(&ui, "Retract");
     assert_eq!(*pushes.borrow(), [(25.0, 5.0), (-25.0, 5.0)]);
+    // Hot manual moves must stay busy too, until M400 confirms physical completion.
+    ui.set_extrude_busy(true);
+    tap(&ui, "Extrude");
+    tap(&ui, "Retract");
+    assert_eq!(pushes.borrow().len(), 2);
+    ui.set_screen("filament".into());
+    ui.set_filament_step(3);
+    let loaded = Rc::new(RefCell::new(0));
+    let sink = loaded.clone();
+    ui.on_set_loaded(move |_| *sink.borrow_mut() += 1);
+    tap(&ui, "Yes, done");
+    assert_eq!(*loaded.borrow(), 0);
+    ui.set_extrude_busy(false);
+    tap(&ui, "Yes, done");
+    assert_eq!(*loaded.borrow(), 1);
 }

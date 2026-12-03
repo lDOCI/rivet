@@ -64,4 +64,10 @@ fn resume_after_tangle_uses_presence_instead_of_motion() {
         2,
         "inserting filament must unlock resume without restarting"
     );
+    ui.set_extrude_busy(true);
+    tap_resume();
+    assert_eq!(count.get(), 2, "resume waits for manual extrusion to stop");
+    ui.set_extrude_busy(false);
+    tap_resume();
+    assert_eq!(count.get(), 3);
 }

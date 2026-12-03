@@ -91,6 +91,7 @@ export component FilamentScreen inherits VerticalLayout {
     in property <float> nozzle;
     in property <float> nozzle-target;
     in property <bool> can-extrude;
+    in property <bool> busy;
     in-out property <int> step: 1;
     in-out property <int> picked: -1;
     in-out property <int> purged;
@@ -230,19 +231,20 @@ export component FilamentScreen inherits VerticalLayout {
         if root.step == 2: Big {
             horizontal-stretch: 1.4;
             primary: true;
-            enabled: root.hot;
+            enabled: root.hot && !root.busy;
             text: @tr("Pull 50 mm");
             clicked => { root.extrude(50); root.purged = 0; root.step = 3; }
         }
         if root.step == 3: Big {
             horizontal-stretch: 1;
-            enabled: root.can-extrude;
+            enabled: root.can-extrude && !root.busy;
             text: @tr("Purge {} mm", root.amount);
             clicked => { root.extrude(root.amount); root.purged += root.amount; }
         }
         if root.step == 3: Big {
             horizontal-stretch: 1.4;
             primary: true;
+            enabled: !root.busy;
             text: @tr("Yes, done");
             clicked => { root.done(root.preset.name); }
         }
