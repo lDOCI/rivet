@@ -32,7 +32,9 @@ pub fn enabled(status: &Value) -> Result<Vec<String>, moonraker::Error> {
         .as_str()
         .ok_or_else(|| error("Missing print state before manual filament motion"))?;
     if print_state == "printing" {
-        return Err(error("Pause the print before moving filament manually"));
+        // Preserve the existing manual-control behavior during a print, but
+        // never suspend its filament protection.
+        return Ok(Vec::new());
     }
     let mut sensors = Vec::new();
     for (object, state) in status
@@ -143,7 +145,7 @@ mod tests {
             "filament_motion_sensor b"
         ]));
         assert_eq!(q["objects"].as_object().unwrap().len(), 4);
-        assert!(enabled(&json!({"print_stats":{"state":"printing"}})).is_err());
+        assert!(enabled(&json!({"print_stats":{"state":"printing"}, "filament_switch_sensor runout":{"enabled":true}})).unwrap().is_empty());
         assert!(enabled(&json!({"filament_switch_sensor a":{}})).is_err());
         assert!(enabled(&json!({"filament_switch_sensor a\nM112":{"enabled":true}})).is_err());
         assert!(enabled(&json!({"print_stats":{"state":"standby"}}))

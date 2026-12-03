@@ -13,8 +13,8 @@ Each release's section is also its description on GitHub. [Русский — н
   unlocking the controls. Repeat moves, wizard completion and Resume wait too.
   The five-minute nozzle timeout now starts after manual motion finishes.
 - If a manual G-code script fails, attempt to restore the suspended sensors and
-  log any restoration failure. Manual moves are refused during an active print;
-  pause it first. Emergency stop remains available.
+  log any restoration failure. During active printing, manual controls retain
+  the existing behavior and filament protection is never suspended.
 
 **Русский.** Ручная подача, втягивание и мастер замены временно приостанавливают
 срабатывания включённых датчиков наличия и движения до остановки мотора, затем
@@ -22,7 +22,8 @@ Each release's section is also its description on GitHub. [Русский — н
 модов; сохранённые настройки не меняются. Добавлено ожидание M400; повторная
 подача, завершение мастера и продолжение печати ждут остановки мотора. Отсчёт
 автоотключения сопла начинается после движения. При ошибке выполняется попытка
-восстановить датчики. Ручная подача во время активной печати требует паузы.
+восстановить датчики. Во время активной печати ручное управление сохраняет
+прежнее поведение, срабатывания датчиков не приостанавливаются.
 Проверка на физическом принтере предстоит.
 
 ## v0.1.16-alpha
