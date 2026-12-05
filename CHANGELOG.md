@@ -2,6 +2,19 @@
 
 Each release's section is also its description on GitHub. [Русский — ниже в каждом разделе.]
 
+## v0.1.19-alpha
+
+- Fix manual filament loading/unloading joining the final G-code state restore
+  with the following M400. Klipper could read NAME=RIVETM400 and report an
+  unknown G-code state after the motor finished. Keep the commands on separate
+  lines, with regression coverage both with and without filament sensors.
+  The shared fix applies to Klipper Mod and Z-Mod.
+
+**Русский.** Исправлена ошибка Unknown gcode state после ручной загрузки или
+выгрузки филамента: команда восстановления состояния склеивалась со следующим
+M400 в NAME=RIVETM400. Команды разделены переносом строки. Исправление общее
+для Klipper Mod и Z-Mod, проверены варианты с датчиками филамента и без них.
+
 ## v0.1.18-alpha
 
 - Keep framebuffer page zero synchronized after display page flips. Z-Mod's web

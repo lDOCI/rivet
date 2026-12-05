@@ -2813,11 +2813,10 @@ async fn execute(
             .await?;
         let sensors = crate::filament::enabled(&status["status"])?;
         let sensor_command = crate::filament::command(&status["status"])?;
-        let code = format!(
-            "{}{}{}",
-            crate::filament::suspend(&sensors, sensor_command),
-            gcode_for(cmd).unwrap_or_default(),
-            crate::filament::restore(&sensors, sensor_command)
+        let code = crate::filament::script(
+            &sensors,
+            sensor_command,
+            &gcode_for(cmd).unwrap_or_default(),
         );
         tracing::info!(
             ?sensors,
