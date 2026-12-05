@@ -85,6 +85,13 @@ pub fn command(status: &Value) -> Result<&str, moonraker::Error> {
 pub fn suspend(sensors: &[String], command: &str) -> String {
     set(sensors, command, false)
 }
+pub fn script(sensors: &[String], command: &str, motion: &str) -> String {
+    format!(
+        "{}{motion}\n{}",
+        suspend(sensors, command),
+        restore(sensors, command)
+    )
+}
 pub fn restore(sensors: &[String], command: &str) -> String {
     format!("M400\n{}", set(sensors, command, true))
 }
@@ -104,6 +111,31 @@ fn set(sensors: &[String], command: &str, enabled: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn motion_and_sensor_restoration_are_separate_gcode_lines() {
+        let motion =
+            "SAVE_GCODE_STATE NAME=RIVET\nM83\nG1 E40 F300\nM400\nRESTORE_GCODE_STATE NAME=RIVET";
+        for sensors in [vec![], vec!["runout_sensor".into()]] {
+            let code = script(&sensors, "SET_FILAMENT_SENSOR", motion);
+            let lines: Vec<_> = code.lines().collect();
+            let restore_index = lines
+                .iter()
+                .position(|line| *line == "RESTORE_GCODE_STATE NAME=RIVET")
+                .unwrap();
+            assert_eq!(lines[restore_index + 1], "M400");
+            assert!(!code.contains("RIVETM400"));
+            if !sensors.is_empty() {
+                assert_eq!(
+                    lines[0],
+                    "SET_FILAMENT_SENSOR SENSOR=\"runout_sensor\" ENABLE=0"
+                );
+                assert_eq!(
+                    lines[restore_index + 2],
+                    "SET_FILAMENT_SENSOR SENSOR=\"runout_sensor\" ENABLE=1"
+                );
+            }
+        }
+    }
     #[test]
     fn both_mods_and_multiple_sensors_keep_previous_states() {
         for names in [
