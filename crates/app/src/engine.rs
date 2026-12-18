@@ -24,6 +24,7 @@ const UI_TICK: Duration = Duration::from_millis(100);
 /// Where Klipper writes its resonance CSVs (Rivet runs on the same host).
 const KLIPPER_TMP: &str = "/tmp";
 const SETUP_TIMEOUT: Duration = Duration::from_secs(5);
+const PRINT_OPERATION_TIMEOUT: Duration = Duration::from_secs(600);
 
 /// Decoded preview, shared between the cache and the UI without copying.
 type Preview = SharedPixelBuffer<Rgba8Pixel>;
@@ -178,6 +179,7 @@ fn image_of(preview: Option<Preview>) -> (slint::Image, bool) {
 
 #[derive(Debug, Clone)]
 pub enum Command {
+    CheckOperation,
     HomeAll,
     Pause,
     Resume,
@@ -372,7 +374,8 @@ pub async fn run(
     // The nozzle heated by hand to extrude: off on its own a while after the
     // last extrusion, so it is not left hot and forgotten.
     let mut cool_at: Option<Instant> = None;
-    let mut extrusion_active = false;
+    let mut operation = crate::operation::Gate::default();
+    let mut operation_uncertain = false;
     let mut cool_shown_minutes = -1;
     // Motors still after homing: off after two minutes (see model::MotorIdle).
     let mut motors_idle = model::MotorIdle::default();
@@ -450,19 +453,44 @@ pub async fn run(
                     }
                     _ => {}
                 }
-                let extrusion = matches!(cmd, Command::Extrude { .. });
-                if extrusion_active && matches!(cmd, Command::Resume) {
-                    tracing::debug!("waiting for manual filament motion before allowing resume");
+                if matches!(cmd, Command::CheckOperation) {
+                    if operation.active.is_some() && operation_uncertain {
+                        operation_uncertain = false;
+                        let (client, tx, generation) = (client.clone(), resync_tx.clone(), operation.generation);
+                        tokio::spawn(async move {
+                            let stopped = client.gcode("M400").await.is_ok();
+                            let _ = tx.send(Internal::OperationChecked { generation, stopped });
+                        });
+                    }
                     continue;
                 }
-                if extrusion {
-                    if extrusion_active {
-                        tracing::debug!("ignoring repeated manual extrusion while motor is busy");
+                let work = operation_for(&cmd);
+                if work == Some(crate::operation::Kind::Resume) && state.snapshot().print_state != "paused" {
+                    let _ = ui.upgrade_in_event_loop(|ui| {
+                        ui.set_resume_busy(false);
+                        ui.set_operation_stage("".into());
+                    });
+                    continue;
+                }
+                if let Some(kind) = work {
+                    if !operation.begin(kind) {
+                        tracing::info!(?cmd, "waiting for the previous filament/resume operation to finish");
                         continue;
                     }
-                    extrusion_active = true;
+                    operation_uncertain = false;
+                    let snap = state.snapshot();
+                    tracing::info!(?kind, ?cmd, temperature = snap.extruder.temperature, target = snap.extruder.target, print_state = %snap.print_state, "starting filament/resume operation");
                     cool_at = None;
-                    let _ = ui.upgrade_in_event_loop(|ui| ui.set_extrude_busy(true));
+                    let _ = ui.upgrade_in_event_loop(move |ui| {
+                        ui.set_extrude_busy(kind != crate::operation::Kind::Resume);
+                        ui.set_resume_busy(kind == crate::operation::Kind::Resume);
+                        ui.set_operation_kind(kind.tag().into());
+                        ui.set_operation_stage("preparing".into());
+                    });
+                } else if operation.active.is_some() && (matches!(&cmd, Command::SetNozzle(_)) || matches!(&cmd, Command::Gcode(g) if g.contains("LOAD_MATERIAL") || g.contains("INTERACTIVE_LOAD"))) {
+                    // Closing a firmware filament dialog can restore its old
+                    // heater target. Do not do that while its motor still runs.
+                    continue;
                 }
                 match &cmd {
                     Command::HomeAll => parked = true,
@@ -488,10 +516,18 @@ pub async fn run(
                 let ui = ui.clone();
                 let thumbs = thumbs.clone();
                 let resync = resync_tx.clone();
+                let generation = operation.generation;
+                let manual_motion = matches!(cmd, Command::Extrude { .. });
                 tokio::spawn(async move {
                     let result = execute(&client, &cmd, &ui, &thumbs).await;
-                    if extrusion {
-                        let _ = resync.send(Internal::ExtrusionFinished);
+                    if work.is_some() {
+                        let mut uncertain = matches!(&result, Err(moonraker::Error::Timeout | moonraker::Error::Closed));
+                        if matches!(&result, Err(moonraker::Error::Rpc { .. })) {
+                            // An error aborts the script before its final M400,
+                            // but already queued motor movement can still run.
+                            uncertain = client.gcode("M400").await.is_err();
+                        }
+                        let _ = resync.send(Internal::OperationFinished { generation, success: result.is_ok(), uncertain, manual_motion });
                     }
                     if let Err(err) = result {
                         tracing::warn!(?cmd, %err, "command failed");
@@ -509,10 +545,38 @@ pub async fn run(
             }
             Some(internal) = resync_rx.recv() => match internal {
                 Internal::Resync => resync_status(&client, &mut state).await,
-                Internal::ExtrusionFinished => {
-                    extrusion_active = false;
-                    let _ = ui.upgrade_in_event_loop(|ui| ui.set_extrude_busy(false));
-                    if !matches!(state.snapshot().print_state.as_str(), "printing" | "paused") {
+                Internal::OperationChecked { generation, stopped } => {
+                    if generation != operation.generation || operation.active.is_none() {
+                        continue;
+                    }
+                    operation_uncertain = !stopped;
+                    if stopped {
+                        operation.stopped();
+                    }
+                    let _ = ui.upgrade_in_event_loop(move |ui| {
+                        if stopped {
+                            ui.set_extrude_busy(false);
+                            ui.set_resume_busy(false);
+                        }
+                        ui.set_operation_stage(if stopped { "checked" } else { "uncertain" }.into());
+                    });
+                }
+                Internal::OperationFinished { generation, success, uncertain, manual_motion } => {
+                    if generation != operation.generation || operation.active.is_none() {
+                        continue;
+                    }
+                    let kind = operation.active;
+                    operation_uncertain = uncertain;
+                    let finished = operation.finish(success, uncertain);
+                    tracing::info!(?kind, success, uncertain, finished, "filament/resume response received");
+                    let _ = ui.upgrade_in_event_loop(move |ui| {
+                        if finished {
+                            ui.set_extrude_busy(false);
+                            ui.set_resume_busy(false);
+                        }
+                        ui.set_operation_stage(if uncertain { "uncertain" } else if !success { "failed" } else if finished { "done" } else { "resuming" }.into());
+                    });
+                    if finished && success && manual_motion && !matches!(state.snapshot().print_state.as_str(), "printing" | "paused") {
                         cool_at = Some(Instant::now() + NOZZLE_AUTO_OFF);
                     }
                 }
@@ -568,6 +632,28 @@ pub async fn run(
                     });
                 }
                 let snap = state.snapshot();
+                if matches!(snap.klippy, Klippy::Shutdown | Klippy::Error) && operation.stopped() {
+                    operation_uncertain = false;
+                    let _ = ui.upgrade_in_event_loop(|ui| {
+                        ui.set_extrude_busy(false);
+                        ui.set_resume_busy(false);
+                        ui.set_operation_stage("failed".into());
+                    });
+                }
+                if operation.observe(&snap.print_state) {
+                    operation_uncertain = false;
+                    let _ = ui.upgrade_in_event_loop(|ui| {
+                        ui.set_resume_busy(false);
+                        ui.set_operation_stage("".into());
+                    });
+                }
+                if let Some(kind) = operation.active {
+                    let stage = if operation_uncertain { "uncertain" }
+                        else if snap.extruder.target > 0.0 && snap.extruder.temperature + 2.0 < snap.extruder.target { "heating" }
+                        else if kind == crate::operation::Kind::Resume { "resuming" }
+                        else { "moving" };
+                    let _ = ui.upgrade_in_event_loop(move |ui| ui.set_operation_stage(stage.into()));
+                }
                 let now = Instant::now();
                 let etas = (
                     nozzle_rate.eta(now, &snap.extruder),
@@ -881,10 +967,19 @@ fn restart_self(why: &str) {
 
 /// Things the engine tells itself from spawned tasks.
 enum Internal {
+    OperationChecked {
+        generation: u64,
+        stopped: bool,
+    },
     /// A drying session that was running when Rivet stopped: end time, °C.
     ResumeDryer(SystemTime, f32),
-    /// Manual motion has stopped and its sensor state has been restored.
-    ExtrusionFinished,
+    /// Result of a tracked filament/resume request and its completion fence.
+    OperationFinished {
+        generation: u64,
+        success: bool,
+        uncertain: bool,
+        manual_motion: bool,
+    },
     /// A command failed: read the real values back.
     Resync,
     /// Klipper's reason a command failed, for the console.
@@ -2697,6 +2792,21 @@ async fn resync_status(client: &Client, state: &mut PrinterState) {
     }
 }
 
+/// Both firmware macros and manual moves must use the same operation lock.
+fn operation_for(cmd: &Command) -> Option<crate::operation::Kind> {
+    use crate::operation::Kind;
+    match cmd {
+        Command::Extrude { length, .. } => Some(if *length < 0.0 {
+            Kind::Unload
+        } else {
+            Kind::Load
+        }),
+        Command::Resume => Some(Kind::Resume),
+        Command::Gcode(script) => crate::operation::macro_kind(script),
+        _ => None,
+    }
+}
+
 /// G-code for the commands that are plain G-code.
 fn gcode_for(cmd: &Command) -> Option<String> {
     Some(match cmd {
@@ -2843,10 +2953,12 @@ async fn execute(
             .call("printer.print.pause", Value::Null)
             .await
             .map(drop),
-        Command::Resume => client
-            .call("printer.print.resume", Value::Null)
-            .await
-            .map(drop),
+        Command::Resume => {
+            client
+                .call_timeout("printer.print.resume", Value::Null, PRINT_OPERATION_TIMEOUT)
+                .await?;
+            confirm_resume(client).await
+        }
         Command::Cancel => client
             .call("printer.print.cancel", Value::Null)
             .await
@@ -2855,6 +2967,15 @@ async fn execute(
             .call("printer.print.start", json!({ "filename": file }))
             .await
             .map(drop),
+        Command::Gcode(script) if crate::operation::macro_kind(script).is_some() => {
+            // Firmware macros own their sensor/heating policy; wait for their
+            // queued motion without applying Rivet's raw-extrusion guard.
+            client.gcode(&format!("{script}\nM400")).await?;
+            if crate::operation::macro_kind(script) == Some(crate::operation::Kind::Resume) {
+                confirm_resume(client).await?;
+            }
+            Ok(())
+        }
         Command::Gcode(script) => client.gcode(script).await,
         Command::TestSound => {
             let cfg = sound_config(client).await?;
@@ -2903,7 +3024,7 @@ async fn execute(
             )
             .await
             .map(drop),
-        Command::ClearConsole => Ok(()),
+        Command::ClearConsole | Command::CheckOperation => Ok(()),
         Command::ListFiles { usb } => {
             list_queue(client, ui).await;
             list_files(client, ui, *usb).await
@@ -3360,6 +3481,34 @@ async fn execute(
             .await
             .map(drop),
     }
+}
+
+/// A firmware macro can report a rejected resume via RESPOND and still return
+/// RPC success. Read the actual state after it returns, rather than locking the
+/// user behind a progress dialog when the print is still paused.
+async fn confirm_resume(client: &Client) -> Result<(), moonraker::Error> {
+    let status = client
+        .call_timeout(
+            "printer.objects.query",
+            json!({"objects":{"pause_resume":["is_paused"]}}),
+            SETUP_TIMEOUT,
+        )
+        .await
+        .map_err(|err| {
+            if matches!(err, moonraker::Error::NotConnected) {
+                moonraker::Error::Closed
+            } else {
+                err
+            }
+        })?;
+    if status["status"]["pause_resume"]["is_paused"].as_bool() == Some(true) {
+        return Err(moonraker::Error::Rpc {
+            code: 400,
+            message: "Print is still paused after RESUME. Check the printer console or dialog."
+                .into(),
+        });
+    }
+    Ok(())
 }
 
 /// What the user sees for a failed command: a kind the UI words itself (so the

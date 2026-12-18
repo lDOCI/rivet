@@ -171,7 +171,18 @@ fn wire_callbacks(ui: &AppWindow, tx: &mpsc::UnboundedSender<Command>) {
 
     ui.on_home_all(send(Command::HomeAll));
     ui.on_pause_print(send(Command::Pause));
-    ui.on_resume_print(send(Command::Resume));
+    {
+        let tx = tx.clone();
+        let weak = ui.as_weak();
+        ui.on_resume_print(move || {
+            let Some(ui) = weak.upgrade() else { return };
+            if ui.get_extrude_busy() || ui.get_resume_busy() || ui.get_print_state() != "paused" {
+                return;
+            }
+            show_operation(&ui, rivet::operation::Kind::Resume);
+            let _ = tx.send(Command::Resume);
+        });
+    }
     ui.on_cancel_print(send(Command::Cancel));
     {
         let tx = tx.clone();
@@ -218,6 +229,17 @@ fn wire_callbacks(ui: &AppWindow, tx: &mpsc::UnboundedSender<Command>) {
         let weak = ui.as_weak();
         ui.on_extrude(move |length, speed, heat| {
             let Some(ui) = weak.upgrade() else { return };
+            if ui.get_extrude_busy() || ui.get_resume_busy() {
+                return;
+            }
+            show_operation(
+                &ui,
+                if length < 0.0 {
+                    rivet::operation::Kind::Unload
+                } else {
+                    rivet::operation::Kind::Load
+                },
+            );
             let _ = tx.send(Command::Extrude {
                 length,
                 speed,
@@ -385,13 +407,25 @@ fn wire_callbacks(ui: &AppWindow, tx: &mpsc::UnboundedSender<Command>) {
     }
     {
         let tx = tx.clone();
+        let weak = ui.as_weak();
         ui.on_run_gcode(move |script| {
             let script = script.trim();
             if !script.is_empty() {
+                if let Some(kind) = rivet::operation::macro_kind(script) {
+                    let Some(ui) = weak.upgrade() else { return };
+                    if ui.get_extrude_busy() || ui.get_resume_busy() {
+                        return;
+                    }
+                    if kind == rivet::operation::Kind::Resume && ui.get_print_state() != "paused" {
+                        return;
+                    }
+                    show_operation(&ui, kind);
+                }
                 let _ = tx.send(Command::Gcode(script.to_owned()));
             }
         });
     }
+    ui.on_check_operation(send(Command::CheckOperation));
     ui.on_test_sound(send(Command::TestSound));
     ui.on_clear_console(send(Command::ClearConsole));
     // Typing is plain string editing, done here: Slint has no string slicing.
@@ -905,6 +939,13 @@ fn wire_callbacks(ui: &AppWindow, tx: &mpsc::UnboundedSender<Command>) {
     }
     ui.on_emergency_stop(send(Command::EmergencyStop));
     ui.on_firmware_restart(send(Command::FirmwareRestart));
+}
+
+fn show_operation(ui: &AppWindow, kind: rivet::operation::Kind) {
+    ui.set_extrude_busy(kind != rivet::operation::Kind::Resume);
+    ui.set_resume_busy(kind == rivet::operation::Kind::Resume);
+    ui.set_operation_kind(kind.tag().into());
+    ui.set_operation_stage("preparing".into());
 }
 
 /// What opening a screen from its tile loads, for `--screen`.

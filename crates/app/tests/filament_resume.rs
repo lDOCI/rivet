@@ -70,4 +70,80 @@ fn resume_after_tangle_uses_presence_instead_of_motion() {
     ui.set_extrude_busy(false);
     tap_resume();
     assert_eq!(count.get(), 3);
+    ui.set_resume_busy(true);
+    tap_resume();
+    assert_eq!(count.get(), 3, "a pending resume cannot be sent again");
+    ui.set_runout(false);
+    ElementHandle::find_by_accessible_label(&ui, "Resume")
+        .next()
+        .unwrap()
+        .invoke_accessible_default_action();
+    assert_eq!(count.get(), 3, "the ordinary paused page is locked too");
+    ui.set_resume_busy(false);
+    ElementHandle::find_by_accessible_label(&ui, "Resume")
+        .next()
+        .unwrap()
+        .invoke_accessible_default_action();
+    assert_eq!(count.get(), 4);
+}
+
+#[test]
+fn firmware_unload_locks_loading_and_done_appears_only_after_completion() {
+    i_slint_backend_testing::init_no_event_loop();
+    let ui = AppWindow::new().unwrap();
+    rivet::apply_language("en");
+    ui.set_link_state("ready".into());
+    ui.set_print_state("paused".into());
+    ui.set_screen("home".into());
+    ui.set_runout(true);
+    ui.set_has_load_macros(true);
+    ui.set_can_extrude(true);
+    ui.show().unwrap();
+    let calls = Rc::new(Cell::new(0));
+    let sink = calls.clone();
+    ui.on_run_gcode(move |_| sink.set(sink.get() + 1));
+    ui.set_operation_kind("unload".into());
+    ui.set_operation_stage("heating".into());
+    ui.set_extrude_busy(true);
+    let load = || {
+        ElementHandle::find_by_accessible_label(&ui, "Load a new strand")
+            .next()
+            .unwrap()
+            .invoke_accessible_default_action()
+    };
+    load();
+    assert_eq!(calls.get(), 0);
+    assert!(ElementHandle::find_by_accessible_label(&ui, "Done")
+        .next()
+        .is_none());
+    assert!(
+        ElementHandle::find_by_accessible_label(&ui, "Emergency stop")
+            .next()
+            .is_some()
+    );
+    let checks = Rc::new(Cell::new(0));
+    let sink = checks.clone();
+    ui.on_check_operation(move || sink.set(sink.get() + 1));
+    ui.set_operation_stage("uncertain".into());
+    ElementHandle::find_by_accessible_label(&ui, "Check completion")
+        .next()
+        .unwrap()
+        .invoke_accessible_default_action();
+    assert_eq!(checks.get(), 1);
+    assert!(
+        ui.get_extrude_busy(),
+        "checking is not a new load or an unlock"
+    );
+    ui.set_operation_stage("moving".into());
+    load();
+    assert_eq!(calls.get(), 0);
+    ui.set_operation_stage("done".into());
+    ui.set_extrude_busy(false);
+    ElementHandle::find_by_accessible_label(&ui, "Done")
+        .next()
+        .unwrap()
+        .invoke_accessible_default_action();
+    assert_eq!(ui.get_operation_stage(), "");
+    load();
+    assert_eq!(calls.get(), 1);
 }

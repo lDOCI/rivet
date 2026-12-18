@@ -131,6 +131,8 @@ export struct PromptButton { label: string, gcode: string, style: string }
 // A macro asks: its title, text and buttons (Klipper's action:prompt). The
 // prototype's Prompt page; the close mark ends the prompt without an answer.
 export component PromptDialog inherits Rectangle {
+    in property <string> heading: @tr("FROM A MACRO");
+    in property <bool> closable: true;
     in property <string> title;
     in property <string> text;
     in property <[PromptButton]> buttons;
@@ -150,7 +152,7 @@ export component PromptDialog inherits Rectangle {
             padding: 24px;
             spacing: 0;
             HorizontalLayout {
-                Text { text: @tr("FROM A MACRO"); color: Tokens.text-faint; font-size: 13px; font-weight: 700; letter-spacing: 0.5px; vertical-alignment: center; horizontal-stretch: 1; }
+                Text { text: root.heading; color: Tokens.text-faint; font-size: 13px; font-weight: 700; letter-spacing: 0.5px; vertical-alignment: center; horizontal-stretch: 1; }
                 Rectangle {
                     width: 40px;
                     height: 40px;
@@ -163,7 +165,7 @@ export component PromptDialog inherits Rectangle {
                     stop-ta := TouchArea { clicked => { if (!root.hold-stop) { root.emergency-stop(); } } }
                     Timer { interval: 1s; running: root.hold-stop && stop-ta.pressed; triggered => { root.emergency-stop(); } }
                 }
-                Rectangle {
+                if root.closable: Rectangle {
                     width: 40px;
                     height: 40px;
                     border-radius: 14px;

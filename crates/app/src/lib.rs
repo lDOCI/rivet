@@ -10,6 +10,7 @@ pub mod filament;
 pub mod files;
 pub mod logfile;
 pub mod macros;
+pub mod operation;
 pub mod resonance;
 pub mod sound;
 pub mod sweep_progress;

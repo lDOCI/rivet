@@ -2,6 +2,32 @@
 
 Each release's section is also its description on GitHub. [Русский — ниже в каждом разделе.]
 
+## v0.1.20-alpha
+
+- Show a filament operation dialog with preparation/heating, current and target
+  nozzle temperatures, work in progress, and explicit completion after M400.
+  Firmware LOAD_FILAMENT, UNLOAD_FILAMENT and PURGE_FILAMENT now share the
+  manual-extrusion lock. Another load/unload, purge or resume cannot start until
+  the preceding operation finishes. Emergency stop remains available.
+- Give print resume ten minutes instead of the generic thirty-second RPC
+  timeout, reject repeated requests and wait for the live print state to confirm
+  resumption. A timeout or lost connection does not silently unlock another
+  operation; a G-code error gets an additional motor-completion fence.
+- Apply the shared behavior to Z-Mod and Klipper Mod. Firmware macros keep
+  their heating and sensor policy. Add operation-gate and UI regression tests
+  and Russian review snapshots. Physical-printer verification remains pending.
+
+**Русский.** Добавлено окно состояния загрузки и выгрузки: подготовка, нагрев,
+текущая и целевая температуры, выполнение и явное завершение после остановки
+мотора. Штатные макросы загрузки, выгрузки и прогонки используют общую блокировку:
+следующая операция и «Продолжить» ждут завершения предыдущей. Аварийная остановка
+доступна в окне. Для продолжения печати увеличено ожидание ответа с 30 секунд
+до 10 минут, повторные запросы заблокированы до подтверждения принтера.
+При потере ответа завершение не объявляется автоматически. Изменения общие
+для Z-Mod и Klipper Mod; правила нагрева и датчиков в макросах прошивки сохранены.
+Добавлены проверки блокировки, завершения и интерфейса. Проверка на физическом
+принтере предстоит. Источник ранее сообщённой цели 120 °C пока не установлен.
+
 ## v0.1.19-alpha
 
 - Fix manual filament loading/unloading joining the final G-code state restore
