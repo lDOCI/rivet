@@ -9,7 +9,7 @@ REPO=lDOCI/rivet
 WAIT=$((12 * 60))
 say()  { printf '\n\033[1m== %s\033[0m\n' "$*"; }
 die()  { printf '\033[31mStop: %s\033[0m\n' "$*"; exit 1; }
-retry() { for n in 1 2 3 4 5 6; do "$@" && return 0; echo "network, retry $n…"; sleep 10; done; return 1; }
+retry() { for n in 1 2 3 4 5 6; do "$@" && return 0; echo "network, retry ${n}…"; sleep 10; done; return 1; }
 
 BRANCH=$(git branch --show-current)
 [[ -n "$BRANCH" && "$BRANCH" != main ]] || die "on main; check out the release branch"
