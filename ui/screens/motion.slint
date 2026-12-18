@@ -12,6 +12,7 @@ component Cell inherits Rectangle {
 }
 
 component MoveButton inherits Rectangle {
+    min-height: Tokens.readable ? 64px : 0px;
     in property <string> text;
     in property <bool> big;
     in property <bool> enabled: true;
@@ -76,8 +77,8 @@ export component MotionScreen inherits Rectangle {
                     accessible-action-default => { root.big-step = root.big-step == 10 ? 50 : root.big-step == 50 ? 100 : 10; }
                     VerticalLayout {
                         alignment: center;
-                        Text { text: @tr("step"); color: Tokens.text-dim; font-size: 13px; horizontal-alignment: center; }
-                        Text { text: root.big-step + " " + @tr("mm"); color: Tokens.accent; font-size: 18px; font-weight: 800; horizontal-alignment: center; }
+                        Text { text: @tr("step"); color: Tokens.text-dim; font-size: Tokens.readable ? 17px : 13px; horizontal-alignment: center; }
+                        Text { text: root.big-step + " " + @tr("mm"); color: Tokens.accent; font-size: Tokens.readable ? 22px : 18px; font-weight: 800; horizontal-alignment: center; }
                     }
                     step-ta := TouchArea { clicked => { root.big-step = root.big-step == 10 ? 50 : root.big-step == 50 ? 100 : 10; } }
                 }
@@ -123,24 +124,24 @@ export component MotionScreen inherits Rectangle {
         }
         VerticalLayout {
             horizontal-stretch: 1;
-            spacing: 7px;
+            spacing: Tokens.readable ? 5px : 7px;
             Rectangle {
-                height: 64px;
+                height: Tokens.readable ? 32px : 64px;
                 border-radius: Tokens.r-m;
                 background: Tokens.surface-1;
                 if !root.any-homed: Text {
                     text: @tr("Motors are free: home first");
                     color: Tokens.warn-text;
-                    font-size: 15px;
+                    font-size: Tokens.readable ? 18px : 15px;
                     font-weight: 600;
                     horizontal-alignment: center;
                     vertical-alignment: center;
                 }
                 if root.any-homed: HorizontalLayout {
                     alignment: space-around;
-                    Text { text: "X " + (root.homed-x ? Format.signed(root.pos-x, 1) : "—"); color: Tokens.text; font-size: 15px; font-weight: 700; vertical-alignment: center; }
-                    Text { text: "Y " + (root.homed-y ? Format.signed(root.pos-y, 1) : "—"); color: Tokens.text; font-size: 15px; font-weight: 700; vertical-alignment: center; }
-                    Text { text: "Z " + (root.homed-z ? Format.signed(root.pos-z, 1) : "—"); color: Tokens.text; font-size: 15px; font-weight: 700; vertical-alignment: center; }
+                    Text { text: "X " + (root.homed-x ? Format.signed(root.pos-x, 1) : "—"); color: Tokens.text; font-size: Tokens.readable ? 18px : 15px; font-weight: 700; vertical-alignment: center; }
+                    Text { text: "Y " + (root.homed-y ? Format.signed(root.pos-y, 1) : "—"); color: Tokens.text; font-size: Tokens.readable ? 18px : 15px; font-weight: 700; vertical-alignment: center; }
+                    Text { text: "Z " + (root.homed-z ? Format.signed(root.pos-z, 1) : "—"); color: Tokens.text; font-size: Tokens.readable ? 18px : 15px; font-weight: 700; vertical-alignment: center; }
                 }
             }
             // The AD5M moves the bed: Z− brings it up, so "up" sits at the top, the
@@ -149,10 +150,15 @@ export component MotionScreen inherits Rectangle {
             MoveButton { vertical-stretch: 1; text: "↑ 1"; enabled: root.homed-z; clicked => { root.move-axis(2, -1); } }
             MoveButton { vertical-stretch: 1; text: "↓ 1"; enabled: root.homed-z; clicked => { root.move-axis(2, 1); } }
             MoveButton { vertical-stretch: 1; text: @tr("Bed ↓ {}", root.big-step); big: true; enabled: root.homed-z; clicked => { root.move-axis(2, root.big-step); } }
-            HorizontalLayout {
+            if !Tokens.readable: HorizontalLayout {
                 spacing: 7px;
                 SecondaryButton { text: @tr("Motors off"); min-height: 64px; clicked => { root.motors-off(); } }
                 SecondaryButton { text: @tr("More…"); min-height: 64px; clicked => { root.more(); } }
+            }
+            if Tokens.readable: VerticalLayout {
+                spacing: 5px;
+                SecondaryButton { text: @tr("Motors off"); min-height: 64px; max-height: 64px; clicked => { root.motors-off(); } }
+                SecondaryButton { text: @tr("More…"); min-height: 64px; max-height: 64px; clicked => { root.more(); } }
             }
         }
     }

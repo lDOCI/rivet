@@ -2,6 +2,7 @@
 // Nothing outside ui/kit picks colours or sizes by hand.
 
 export global Tokens {
+    in-out property <bool> readable: false;
     // Colour. In-out: a theme (Settings › Screen › Appearance) sets them from
     // Rust at start; the values here are the default theme.
     in-out property <color> bg: #0b0d10;
@@ -34,12 +35,12 @@ export global Tokens {
     in-out property <color> text-mute: #7d8792;
 
     // Type (Inter, embedded)
-    out property <length> title: 26px;
-    out property <length> card-value: 30px;
-    out property <length> row-title: 18px;
-    out property <length> body: 16px;
-    out property <length> caption: 14px;
-    out property <length> section: 13px;
+    out property <length> title: readable ? 30px : 26px;
+    out property <length> card-value: readable ? 34px : 30px;
+    out property <length> row-title: readable ? 22px : 18px;
+    out property <length> body: readable ? 20px : 16px;
+    out property <length> caption: readable ? 18px : 14px;
+    out property <length> section: readable ? 17px : 13px;
 
     // Geometry
     out property <length> pad: 16px;
@@ -50,8 +51,8 @@ export global Tokens {
     out property <length> r-l: 24px;
     out property <length> r-xl: 28px;
     // Touch targets (§3): primary ≥ 76, anything tappable ≥ 64.
-    out property <length> touch: 64px;
-    out property <length> touch-primary: 76px;
+    out property <length> touch: readable ? 76px : 64px;
+    out property <length> touch-primary: readable ? 84px : 76px;
     out property <length> header: 64px;
-    out property <length> rail-width: 88px;
+    out property <length> rail-width: readable ? 112px : 88px;
 }

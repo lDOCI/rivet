@@ -147,3 +147,65 @@ fn firmware_unload_locks_loading_and_done_appears_only_after_completion() {
     load();
     assert_eq!(calls.get(), 1);
 }
+
+#[test]
+fn recovered_pause_requires_explicit_temperature_choice_before_any_resume() {
+    i_slint_backend_testing::init_no_event_loop();
+    let ui = AppWindow::new().unwrap();
+    rivet::apply_language("en");
+    ui.set_link_state("ready".into());
+    ui.set_screen("home".into());
+    ui.set_print_state("paused".into());
+    ui.set_operation_kind("resume".into());
+    ui.set_resume_busy(true);
+    ui.set_resume_saved_temperature(120.0);
+    ui.set_resume_suggested_temperature(250.0);
+    ui.set_resume_can_keep(true);
+    ui.set_resume_keep_temperature(120.0);
+    ui.set_operation_stage("temperature".into());
+    ui.set_extruder_target(120.0);
+    let decision = Rc::new(Cell::new(-2));
+    let sink = decision.clone();
+    ui.on_resume_temperature(move |value| sink.set(value));
+    let resumes = Rc::new(Cell::new(0));
+    let sink = resumes.clone();
+    ui.on_resume_print(move || sink.set(sink.get() + 1));
+    ui.show().unwrap();
+    assert_eq!(
+        decision.get(),
+        -2,
+        "opening the choice must not select a temperature"
+    );
+    ElementHandle::find_by_accessible_label(&ui, "Resume")
+        .next()
+        .unwrap()
+        .invoke_accessible_default_action();
+    assert_eq!(resumes.get(), 0);
+    ElementHandle::find_by_accessible_label(&ui, "Resume at 250°")
+        .next()
+        .unwrap()
+        .invoke_accessible_default_action();
+    assert_eq!(decision.get(), 1);
+    assert_eq!(
+        resumes.get(),
+        0,
+        "confirmation goes through heating and state validation first"
+    );
+    assert!(ui.get_resume_busy());
+    ui.set_operation_stage("temperature".into());
+    ElementHandle::find_by_accessible_label(&ui, "Cancel")
+        .next()
+        .unwrap()
+        .invoke_accessible_default_action();
+    assert_eq!(decision.get(), -1);
+    ui.set_operation_stage("temperature".into());
+    ElementHandle::find_by_accessible_label(&ui, "Keep 120°")
+        .next()
+        .unwrap()
+        .invoke_accessible_default_action();
+    assert_eq!(
+        decision.get(),
+        0,
+        "intentional low-temperature materials need an explicit choice"
+    );
+}

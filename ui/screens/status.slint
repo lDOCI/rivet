@@ -66,7 +66,7 @@ export component StatusScreen inherits Rectangle {
         Text {
             text: root.progress > 0 ? @tr("Heaters and motors are off. The print stopped at {}% and cannot be resumed.", round(root.progress * 100)) : @tr("Heaters and motors are off.");
             color: Tokens.text-2;
-            font-size: 18px;
+            font-size: Tokens.readable ? 22px : 18px;
             wrap: word-wrap;
             max-width: 560px;
         }
@@ -77,7 +77,7 @@ export component StatusScreen inherits Rectangle {
             BigButton { height: 84px; preferred-width: 0px; min-width: 0px; horizontal-stretch: 1; text: @tr("Log"); clicked => { root.log(); } }
         }
         Rectangle { height: 14px; }
-        Text { text: @tr("The heaters cool down by themselves. A restart takes about 10 seconds."); color: Tokens.text-faint; font-size: 14px; wrap: word-wrap; }
+        Text { text: @tr("The heaters cool down by themselves. A restart takes about 10 seconds."); color: Tokens.text-faint; font-size: Tokens.readable ? 17px : 14px; wrap: word-wrap; }
     }
 
     // Offline / starting / Klipper off: centred.
@@ -121,7 +121,7 @@ export component StatusScreen inherits Rectangle {
                     : root.state == "startup" ? @tr("This takes a few seconds. The screen updates by itself.")
                     : @tr("Moonraker is reachable, but Klipper is off or restarting. The screen updates by itself.");
                 color: Tokens.text-2;
-                font-size: 17px;
+                font-size: Tokens.readable ? 20px : 17px;
                 horizontal-alignment: center;
                 wrap: word-wrap;
             }
@@ -140,7 +140,7 @@ export component StatusScreen inherits Rectangle {
                     Text {
                         text: root.retry-in > 0 ? @tr("attempt {} · next in {} s", root.attempt, root.retry-in) : @tr("attempt {} · trying now", root.attempt);
                         color: Tokens.text-dim;
-                        font-size: 14px;
+                        font-size: Tokens.readable ? 17px : 14px;
                         font-weight: 600;
                         vertical-alignment: center;
                     }
@@ -177,7 +177,7 @@ export component StatusScreen inherits Rectangle {
                 Text {
                     text: @tr("Heaters and motors are off") + (root.progress > 0 ? " · " + @tr("print stopped at {}%", round(root.progress * 100)) : "");
                     color: Tokens.text-dim;
-                    font-size: 15px;
+                    font-size: Tokens.readable ? 18px : 15px;
                 }
             }
         }
@@ -189,7 +189,7 @@ export component StatusScreen inherits Rectangle {
                 : root.kind == "range" ? @tr("A move went past the printer's limits. Home the axes after the restart.")
                 : @tr("A firmware restart usually brings the printer back.");
             color: Tokens.text-2;
-            font-size: 18px;
+            font-size: Tokens.readable ? 22px : 18px;
             wrap: word-wrap;
         }
         if root.message != "": Rectangle {
@@ -199,14 +199,14 @@ export component StatusScreen inherits Rectangle {
                 padding: 14px;
                 padding-left: 16px;
                 spacing: 6px;
-                Text { text: @tr("Message from Klipper"); color: Tokens.text-faint; font-size: 13px; font-weight: 600; }
-                Text { text: root.message; color: #fda4af; font-size: 15px; wrap: word-wrap; }
+                Text { text: @tr("Message from Klipper"); color: Tokens.text-faint; font-size: Tokens.readable ? 17px : 13px; font-weight: 600; }
+                Text { text: root.message; color: #fda4af; font-size: Tokens.readable ? 18px : 15px; wrap: word-wrap; }
             }
         }
         if root.kind == "timer": Text {
             text: @tr("If it happens during prints, check the board's USB cable and don't run heavy calibrations while printing.");
             color: Tokens.text-dim;
-            font-size: 15px;
+            font-size: Tokens.readable ? 18px : 15px;
             wrap: word-wrap;
         }
         Rectangle { vertical-stretch: 1; }

@@ -59,37 +59,38 @@ export struct FormBar {
 // leaves none.
 component FormItem inherits VerticalLayout {
     in property <FormRow> r;
+    in property <bool> hidden: false;
     callback activate(string);
     callback toggled(string, bool);
     callback stepped(string, float);
     callback edit(string);
     callback picked(string, int);
-    padding-bottom: root.r.shown ? 8px : 0px;
-    if root.r.shown && root.r.kind == "section": HorizontalLayout {
+    padding-bottom: (root.r.shown && !root.hidden) ? 8px : 0px;
+    if (root.r.shown && !root.hidden) && root.r.kind == "section": HorizontalLayout {
         padding-top: 8px;
         padding-left: 4px;
         SectionLabel { text: root.r.title; }
     }
-    if root.r.shown && root.r.kind == "link": LinkRow {
+    if (root.r.shown && !root.hidden) && root.r.kind == "link": LinkRow {
         title: root.r.title;
         sub: root.r.sub;
         value: root.r.value;
         icon: root.r.icon;
         clicked => { root.activate(root.r.key); }
     }
-    if root.r.shown && root.r.kind == "info": InfoRow {
+    if (root.r.shown && !root.hidden) && root.r.kind == "info": InfoRow {
         title: root.r.title;
         sub: root.r.sub;
         value: root.r.value;
         value-color: root.r.tone == "danger" ? Tokens.danger : root.r.tone == "ok" ? Tokens.accent : Tokens.text;
     }
-    if root.r.shown && root.r.kind == "toggle": ToggleRow {
+    if (root.r.shown && !root.hidden) && root.r.kind == "toggle": ToggleRow {
         title: root.r.title;
         sub: root.r.sub;
         checked: root.r.on;
         toggled(v) => { root.toggled(root.r.key, v); }
     }
-    if root.r.shown && root.r.kind == "stepper": Stepper {
+    if (root.r.shown && !root.hidden) && root.r.kind == "stepper": Stepper {
         title: root.r.title;
         sub: root.r.sub;
         label: root.r.value;
@@ -97,7 +98,7 @@ component FormItem inherits VerticalLayout {
         increment => { root.stepped(root.r.key, root.r.big); }
         edit => { root.edit(root.r.key); }
     }
-    if root.r.shown && root.r.kind == "fine": FineStepper {
+    if (root.r.shown && !root.hidden) && root.r.kind == "fine": FineStepper {
         title: root.r.title;
         sub: root.r.sub;
         label: root.r.value;
@@ -110,14 +111,14 @@ component FormItem inherits VerticalLayout {
         step(d) => { root.stepped(root.r.key, d); }
         edit => { root.edit(root.r.key); }
     }
-    if root.r.shown && root.r.kind == "seg": SegmentedRow {
+    if (root.r.shown && !root.hidden) && root.r.kind == "seg": SegmentedRow {
         title: root.r.title;
         sub: root.r.sub;
         options: root.r.opts;
         selected: root.r.sel;
         picked(i) => { root.picked(root.r.key, i); }
     }
-    if root.r.shown && root.r.kind == "action" && (root.r.tone == "accent" || root.r.tone == "status") && root.r.value == "": PrimaryButton {
+    if (root.r.shown && !root.hidden) && root.r.kind == "action" && (root.r.tone == "accent" || root.r.tone == "status") && root.r.value == "": PrimaryButton {
         text: root.r.title;
         sub: root.r.sub;
         enabled: root.r.on;
@@ -125,7 +126,7 @@ component FormItem inherits VerticalLayout {
         clicked => { root.activate(root.r.key); }
     }
     // With a square icon button beside it (its key in `value`, enabled by `changed`).
-    if root.r.shown && root.r.kind == "action" && (root.r.tone == "accent" || root.r.tone == "status") && root.r.value != "": HorizontalLayout {
+    if (root.r.shown && !root.hidden) && root.r.kind == "action" && (root.r.tone == "accent" || root.r.tone == "status") && root.r.value != "": HorizontalLayout {
         spacing: 8px;
         PrimaryButton {
             horizontal-stretch: 1;
@@ -147,7 +148,7 @@ component FormItem inherits VerticalLayout {
             side-ta := TouchArea { enabled: root.r.changed; clicked => { root.activate(root.r.value); } }
         }
     }
-    if root.r.shown && root.r.kind == "action" && root.r.tone != "accent" && root.r.tone != "status": ActionRow {
+    if (root.r.shown && !root.hidden) && root.r.kind == "action" && root.r.tone != "accent" && root.r.tone != "status": ActionRow {
         title: root.r.title;
         sub: root.r.sub;
         danger: root.r.tone == "danger";
@@ -168,6 +169,7 @@ component FormBody inherits VerticalLayout {
     // The rows in order: fixed rows from the prototype and live lists (spools, power
     // devices, ...) come in up to five segments, shown one after another.
     in property <[FormRow]> rows;
+    in property <string> pinned-key;
     in property <[FormRow]> rows-1;
     in property <[FormRow]> rows-2;
     in property <[FormRow]> rows-3;
@@ -189,7 +191,7 @@ component FormBody inherits VerticalLayout {
     spacing: 10px;
     Header { title: root.title; back: root.has-back; back-clicked => { root.back(); } }
     // line-height 1.45 in the prototype: 15 px text on a 21.75 px line.
-    if root.intro != "": Text { text: root.intro; color: Tokens.text-dim; font-size: 15px; min-height: 21.75px; vertical-alignment: center; wrap: word-wrap; }
+    if root.intro != "": Text { text: root.intro; color: Tokens.text-dim; font-size: Tokens.readable ? 18px : 15px; min-height: 21.75px; vertical-alignment: center; wrap: word-wrap; }
     HorizontalLayout {
         vertical-stretch: 1;
         // 16 between bars and rows; each bar carries its own 10 on the right.
@@ -217,6 +219,7 @@ component FormBody inherits VerticalLayout {
             spacing: 0px;
             for r in root.rows: FormItem {
                 r: r;
+                hidden: root.pinned-key != "" && r.key == root.pinned-key;
                 activate(k) => { root.activate(k); }
                 toggled(k, v) => { root.toggled(k, v); }
                 stepped(k, d) => { root.stepped(k, d); }
@@ -257,6 +260,14 @@ component FormBody inherits VerticalLayout {
             }
         }
     }
+    if root.pinned-key != "": VerticalLayout {
+        padding-bottom: 8px;
+        for r in root.rows: FormItem {
+            r: r;
+            hidden: r.key != root.pinned-key;
+            activate(k) => { root.activate(k); }
+        }
+    }
 }
 
 export component FormScreen inherits VerticalLayout {
@@ -265,6 +276,7 @@ export component FormScreen inherits VerticalLayout {
     in property <string> intro;
     in property <[FormBar]> bars;
     in property <[FormRow]> rows;
+    in property <string> pinned-key;
     in property <[FormRow]> rows-1;
     in property <[FormRow]> rows-2;
     in property <[FormRow]> rows-3;
@@ -283,6 +295,7 @@ export component FormScreen inherits VerticalLayout {
         intro: root.intro;
         bars: root.bars;
         rows: root.rows;
+        pinned-key: root.pinned-key;
         rows-1: root.rows-1;
         rows-2: root.rows-2;
         rows-3: root.rows-3;

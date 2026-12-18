@@ -51,7 +51,7 @@ export component InstallerScreen inherits Rectangle {
                 : root.step == "removed" ? "Rivet удалён"
                 : "Rivet не установлен";
             color: Tokens.text-2;
-            font-size: 26px;
+            font-size: Tokens.readable ? 31px : 26px;
             font-weight: 700;
         }
         Rectangle { height: 22px; }
@@ -60,7 +60,7 @@ export component InstallerScreen inherits Rectangle {
                 : root.bad ? "Nothing was changed. Why: rivet-install.log on the USB stick. Remove the stick and the printer restarts as before."
                 : "Remove the USB stick: the printer restarts by itself.";
             color: Tokens.text-2;
-            font-size: 18px;
+            font-size: Tokens.readable ? 22px : 18px;
             wrap: word-wrap;
         }
         Rectangle { height: 6px; }
@@ -69,7 +69,7 @@ export component InstallerScreen inherits Rectangle {
                 : root.bad ? "Ничего не изменено. Причина — в rivet-install.log на флешке. Выньте флешку, и принтер перезагрузится как прежде."
                 : "Выньте флешку — принтер перезагрузится сам.";
             color: Tokens.text-faint;
-            font-size: 17px;
+            font-size: Tokens.readable ? 20px : 17px;
             wrap: word-wrap;
         }
     }

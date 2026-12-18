@@ -242,7 +242,12 @@ pub fn apply(ui: &AppWindow, accent: usize, base: usize) {
     t.set_surface_2(rgb(s[3]));
     t.set_surface_3(rgb(s[4]));
     t.set_well(rgb(s[5]));
-    let k = ink_shades(b);
+    let mut k = ink_shades(b);
+    if ui.get_large_text() {
+        let ink = if light(b) { 0x111317 } else { 0xffffff };
+        k[..5].fill(ink);
+        k[7] = mix(b, ink, 0.55);
+    }
     t.set_text(rgb(k[0]));
     t.set_text_2(rgb(k[1]));
     t.set_text_dim(rgb(k[2]));

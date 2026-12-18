@@ -27,7 +27,7 @@ component HeaterChip inherits Rectangle {
             }
         }
         Text { text: root.name; color: Tokens.text-dim; font-size: Tokens.caption; vertical-alignment: center; horizontal-stretch: 1; }
-        Text { text: round(root.current) + "°"; color: Tokens.text; font-size: 19px; font-weight: 700; vertical-alignment: center; }
+        Text { text: round(root.current) + "°"; color: Tokens.text; font-size: Tokens.readable ? 23px : 19px; font-weight: 700; vertical-alignment: center; }
     }
 }
 
@@ -128,10 +128,16 @@ export component PrintingScreen inherits Rectangle {
             Text {
                 text: root.filename;
                 color: Tokens.text-2;
-                font-size: 15px;
+                font-size: Tokens.readable ? 18px : 15px;
                 font-weight: 600;
                 horizontal-alignment: center;
                 overflow: elide;
+            }
+            if Tokens.readable && root.layer >= 0 && root.total-layers > 0: Text {
+                text: @tr("Layer {} / {}", root.layer, root.total-layers);
+                color: Tokens.text-2;
+                font-size: 18px;
+                horizontal-alignment: center;
             }
         }
 
@@ -157,7 +163,7 @@ export component PrintingScreen inherits Rectangle {
                             Text {
                                 text: root.paused ? @tr("Paused") : @tr("Printing");
                                 color: root.tone;
-                                font-size: 15px;
+                                font-size: Tokens.readable ? 18px : 15px;
                                 font-weight: 600;
                                 vertical-alignment: center;
                             }
@@ -168,25 +174,33 @@ export component PrintingScreen inherits Rectangle {
             HorizontalLayout {
                 alignment: start;
                 spacing: 2px;
-                Text { text: round(root.progress * 100); color: Tokens.text; font-size: 92px; font-weight: 800; vertical-alignment: bottom; }
+                Text { text: round(root.progress * 100); color: Tokens.text; font-size: Tokens.readable ? 72px : 92px; font-weight: 800; vertical-alignment: bottom; }
                 Text { text: "%"; color: Tokens.text-dim; font-size: 44px; font-weight: 700; vertical-alignment: bottom; }
             }
             // Time left from the pace so far; before that, how long it has run.
             Text {
                 text: root.remaining-minutes >= 0 ? @tr("{} left", Format.duration(root.remaining-minutes)) : @tr("{} in", Format.duration(root.elapsed-minutes));
                 color: Tokens.text;
-                font-size: 22px;
+                font-size: Tokens.readable ? 26px : 22px;
                 font-weight: 700;
             }
             // When it ends (wall clock) and the layer, each only when known.
-            if root.eta-clock != "" || (root.layer >= 0 && root.total-layers > 0): Text {
+            if !Tokens.readable && (root.eta-clock != "" || (root.layer >= 0 && root.total-layers > 0)): Text {
                 text: (root.eta-clock != "" ? @tr("done at {}", root.eta-clock) : "")
                     + (root.eta-clock != "" && root.layer >= 0 && root.total-layers > 0 ? " · " : "")
                     + (root.layer >= 0 && root.total-layers > 0 ? @tr("layer {} of {}", root.layer, root.total-layers) : "");
                 color: Tokens.text-dim;
-                font-size: 15px;
+                font-size: Tokens.readable ? 18px : 15px;
             }
-            Rectangle { height: 16px; }
+            if Tokens.readable && root.eta-clock != "": VerticalLayout {
+                padding-top: 8px;
+                Text {
+                    text: @tr("Done at {}", root.eta-clock);
+                    color: Tokens.text-2;
+                    font-size: 18px;
+                }
+            }
+            Rectangle { height: Tokens.readable ? 12px : 16px; }
             HorizontalLayout {
                 spacing: 8px;
                 HeaterChip { name: @tr("Nozzle"); current: root.nozzle; target: root.nozzle-target; }
@@ -195,7 +209,7 @@ export component PrintingScreen inherits Rectangle {
             Rectangle { vertical-stretch: 1; }
             // Four equal tiles, 84 px high, at the bottom (the prototype's grid); 8 px apart
             // and a 13 px label, so «Продолжить» and «Подстройка» fit inside.
-            HorizontalLayout {
+            if !Tokens.readable: HorizontalLayout {
                 spacing: 8px;
                 height: 84px;
                 if !root.paused: ActionTile { preferred-width: 0px; min-width: 0px; horizontal-stretch: 1; icon: "M10 4.5v15 M16 4.5v15"; text: @tr("Pause"); clicked => { root.pause(); } }
@@ -203,6 +217,21 @@ export component PrintingScreen inherits Rectangle {
                 ActionTile { preferred-width: 0px; min-width: 0px; horizontal-stretch: 1; icon: Icons.control; text: @tr("Tune"); clicked => { root.tune(); } }
                 if root.has-more: ActionTile { preferred-width: 0px; min-width: 0px; horizontal-stretch: 1; icon: Icons.more; filled: true; text: @tr("More"); clicked => { root.more(); } }
                 ActionTile { preferred-width: 0px; min-width: 0px; horizontal-stretch: 1; icon: "M5 5h14v14H5z"; filled: true; danger: true; text: @tr("Stop print"); clicked => { root.cancel(); } }
+            }
+            if Tokens.readable: VerticalLayout {
+                height: 176px;
+                spacing: 8px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    if !root.paused: ActionTile { preferred-width: 0px; min-width: 0px; horizontal-stretch: 1; icon: "M10 4.5v15 M16 4.5v15"; text: @tr("Pause"); clicked => { root.pause(); } }
+                    if root.paused: ActionTile { preferred-width: 0px; min-width: 0px; horizontal-stretch: 1; enabled: !root.operation-busy; icon: "M7.5 4.8v14.4a1 1 0 0 0 1.5.86l11.6-7.2a1 1 0 0 0 0-1.72L9 3.94a1 1 0 0 0-1.5.86z"; filled: true; text: @tr("Resume"); clicked => { root.resume(); } }
+                    ActionTile { preferred-width: 0px; min-width: 0px; horizontal-stretch: 1; icon: Icons.control; text: @tr("Tune"); clicked => { root.tune(); } }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    if root.has-more: ActionTile { preferred-width: 0px; min-width: 0px; horizontal-stretch: 1; icon: Icons.more; filled: true; text: @tr("More"); clicked => { root.more(); } }
+                    ActionTile { preferred-width: 0px; min-width: 0px; horizontal-stretch: 1; icon: "M5 5h14v14H5z"; filled: true; danger: true; text: @tr("Stop print"); clicked => { root.cancel(); } }
+                }
             }
         }
     }
@@ -256,7 +285,7 @@ export component PrintDoneScreen inherits Rectangle {
             Text {
                 text: root.clock != "" ? @tr("Done") + " · " + root.clock : @tr("Done");
                 color: Tokens.accent-hi;
-                font-size: 15px;
+                font-size: Tokens.readable ? 18px : 15px;
                 font-weight: 700;
             }
             Rectangle { height: 10px; }
@@ -275,8 +304,8 @@ export component PrintDoneScreen inherits Rectangle {
                         padding-left: 14px;
                         alignment: center;
                         spacing: 2px;
-                        Text { text: @tr("Time"); color: Tokens.text-dim; font-size: 13px; }
-                        Text { text: Format.duration(root.elapsed-minutes); color: Tokens.text; font-size: 22px; font-weight: 800; }
+                        Text { text: @tr("Time"); color: Tokens.text-dim; font-size: Tokens.readable ? 17px : 13px; }
+                        Text { text: Format.duration(root.elapsed-minutes); color: Tokens.text; font-size: Tokens.readable ? 26px : 22px; font-weight: 800; }
                     }
                 }
                 // Filament: only when the slicer said how much and what.
@@ -290,8 +319,8 @@ export component PrintDoneScreen inherits Rectangle {
                         padding-left: 14px;
                         alignment: center;
                         spacing: 2px;
-                        Text { text: @tr("Filament"); color: Tokens.text-dim; font-size: 13px; }
-                        Text { text: @tr("{} g", root.grams) + (root.material != "" ? " " + root.material : ""); color: Tokens.text; font-size: 22px; font-weight: 800; }
+                        Text { text: @tr("Filament"); color: Tokens.text-dim; font-size: Tokens.readable ? 17px : 13px; }
+                        Text { text: @tr("{} g", root.grams) + (root.material != "" ? " " + root.material : ""); color: Tokens.text; font-size: Tokens.readable ? 26px : 22px; font-weight: 800; }
                     }
                 }
             }
@@ -299,14 +328,14 @@ export component PrintDoneScreen inherits Rectangle {
             if root.bed > 45: Text {
                 text: @tr("Bed {}° — {} comes off easier once it cools.", round(root.bed), root.material != "" ? root.material : @tr("the part"));
                 color: Tokens.text-dim;
-                font-size: 15px;
+                font-size: Tokens.readable ? 18px : 15px;
                 wrap: word-wrap;
             }
             Rectangle { vertical-stretch: 1; }
             HorizontalLayout {
                 spacing: 10px;
                 height: 80px;
-                SecondaryButton { preferred-width: 0px; min-width: 0px; horizontal-stretch: 10; text: @tr("Done"); font-size: 18px; radius: 22px; clicked => { root.dismiss(); } }
+                SecondaryButton { preferred-width: 0px; min-width: 0px; horizontal-stretch: 10; text: @tr("Done"); font-size: Tokens.readable ? 22px : 18px; radius: 22px; clicked => { root.dismiss(); } }
                 PrimaryButton { preferred-width: 0px; min-width: 0px; horizontal-stretch: 14; text: @tr("Print it again"); clicked => { root.again(); } }
             }
         }
@@ -382,7 +411,7 @@ export component AmbientScreen inherits Rectangle {
             horizontal-stretch: 1;
             alignment: center;
             spacing: 6px;
-            if root.remaining-minutes >= 0: Text { text: @tr("Left"); color: Tokens.text-mute; font-size: 18px; font-weight: 600; }
+            if root.remaining-minutes >= 0: Text { text: @tr("Left"); color: Tokens.text-mute; font-size: Tokens.readable ? 22px : 18px; font-weight: 600; }
             // The prototype's 84 px fits "48 мин"; with hours the line is longer, so smaller
             // ("2 ч 05 мин", "10 ч 47 мин") to stay inside the screen.
             if root.remaining-minutes >= 0: Text {
@@ -394,10 +423,10 @@ export component AmbientScreen inherits Rectangle {
                 height: 84px;
                 vertical-alignment: center;
             }
-            if root.eta-clock != "": Text { text: @tr("done at {}", root.eta-clock); color: Tokens.text-2; font-size: 24px; }
+            if root.eta-clock != "": Text { text: @tr("done at {}", root.eta-clock); color: Tokens.text-2; font-size: Tokens.readable ? 29px : 24px; }
             Rectangle { height: 31px; Rectangle { y: 18px; height: 1px; background: Tokens.surface-1; } }
-            if root.layer >= 0 && root.total-layers > 0: Text { text: @tr("layer {} of {}", root.layer, root.total-layers); color: Tokens.text-dim; font-size: 18px; }
-            Text { text: @tr("nozzle {}° · bed {}°", round(root.nozzle), round(root.bed)); color: Tokens.text-dim; font-size: 18px; }
+            if root.layer >= 0 && root.total-layers > 0: Text { text: @tr("layer {} of {}", root.layer, root.total-layers); color: Tokens.text-dim; font-size: Tokens.readable ? 22px : 18px; }
+            Text { text: @tr("nozzle {}° · bed {}°", round(root.nozzle), round(root.bed)); color: Tokens.text-dim; font-size: Tokens.readable ? 22px : 18px; }
         }
     }
     Text {
@@ -405,7 +434,7 @@ export component AmbientScreen inherits Rectangle {
         y: parent.height - self.height - 22px;
         text: @tr("Tap to open");
         color: Tokens.line;
-        font-size: 14px;
+        font-size: Tokens.readable ? 17px : 14px;
     }
     TouchArea { clicked => { root.dismiss(); } }
 }
@@ -434,14 +463,14 @@ component RunoutStep inherits Rectangle {
                 height: 40px;
                 border-radius: 20px;
                 background: Tokens.surface-2;
-                Text { text: root.number; color: Tokens.accent-hi; font-size: 17px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; }
+                Text { text: root.number; color: Tokens.accent-hi; font-size: Tokens.readable ? 20px : 17px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; }
             }
         }
         VerticalLayout {
             alignment: center;
             spacing: 2px;
-            Text { text: root.title; color: Tokens.text; font-size: 17px; font-weight: 700; overflow: elide; }
-            Text { text: root.sub; color: Tokens.text-dim; font-size: 14px; overflow: elide; }
+            Text { text: root.title; color: Tokens.text; font-size: Tokens.readable ? 20px : 17px; font-weight: 700; overflow: elide; }
+            Text { text: root.sub; color: Tokens.text-dim; font-size: Tokens.readable ? 17px : 14px; overflow: elide; }
         }
     }
     ta := TouchArea { clicked => { if (root.enabled) { root.clicked(); } } }
@@ -487,14 +516,14 @@ export component RunoutScreen inherits Rectangle {
                     }
                 }
                 Rectangle { height: 14px; }
-                Text { text: @tr("Out of filament"); color: Tokens.text; font-size: 24px; font-weight: 800; wrap: word-wrap; }
+                Text { text: @tr("Out of filament"); color: Tokens.text; font-size: Tokens.readable ? 29px : 24px; font-weight: 800; wrap: word-wrap; }
                 Rectangle { height: 10px; }
                 Text {
                     text: root.layer > 0 && root.total-layers > 0
                         ? @tr("Paused at layer {} of {}. The nozzle stays hot.", root.layer, root.total-layers)
                         : @tr("Paused at {}%. The nozzle stays hot.", round(root.progress * 100));
                     color: Tokens.text-2;
-                    font-size: 15px;
+                    font-size: Tokens.readable ? 18px : 15px;
                     wrap: word-wrap;
                 }
                 Rectangle { vertical-stretch: 1; }
@@ -505,7 +534,7 @@ export component RunoutScreen inherits Rectangle {
                     accessible-role: button;
                     accessible-label: @tr("Cancel print");
                     accessible-action-default => { root.cancel(); }
-                    Text { text: @tr("Cancel print"); color: Tokens.danger; font-size: 16px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                    Text { text: @tr("Cancel print"); color: Tokens.danger; font-size: Tokens.readable ? 19px : 16px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
                     cancel-ta := TouchArea { clicked => { root.cancel(); } }
                 }
             }
@@ -630,7 +659,7 @@ export component ExcludeScreen inherits Rectangle {
                             width: parent.width - 12px;
                             text: o.title;
                             color: o.excluded ? Tokens.text-faint : Tokens.text;
-                            font-size: 12px;
+                            font-size: Tokens.readable ? 17px : 12px;
                             font-weight: 700;
                             horizontal-alignment: center;
                             vertical-alignment: center;
@@ -645,11 +674,11 @@ export component ExcludeScreen inherits Rectangle {
             horizontal-stretch: 1;
             padding-top: 4px;
             spacing: 0;
-            Text { text: @tr("Skip objects"); color: Tokens.text; font-size: 26px; font-weight: 800; wrap: word-wrap; }
+            Text { text: @tr("Skip objects"); color: Tokens.text; font-size: Tokens.readable ? 31px : 26px; font-weight: 800; wrap: word-wrap; }
             Rectangle { height: 10px; }
-            Text { text: @tr("Tap the part on the bed that came loose or went wrong."); color: Tokens.text-dim; font-size: 16px; wrap: word-wrap; }
+            Text { text: @tr("Tap the part on the bed that came loose or went wrong."); color: Tokens.text-dim; font-size: Tokens.readable ? 19px : 16px; wrap: word-wrap; }
             Rectangle { vertical-stretch: 1; }
-            Text { text: @tr("Outlined: already skipped. A white edge: printing now."); color: Tokens.text-faint; font-size: 14px; wrap: word-wrap; }
+            Text { text: @tr("Outlined: already skipped. A white edge: printing now."); color: Tokens.text-faint; font-size: Tokens.readable ? 17px : 14px; wrap: word-wrap; }
             Rectangle { height: 10px; }
             HorizontalLayout {
                 height: 80px;
@@ -661,7 +690,7 @@ export component ExcludeScreen inherits Rectangle {
                     accessible-role: button;
                     accessible-label: @tr("Back");
                     accessible-action-default => { root.back(); }
-                    Text { text: @tr("Back"); color: Tokens.text; font-size: 18px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                    Text { text: @tr("Back"); color: Tokens.text; font-size: Tokens.readable ? 22px : 18px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
                     back-ta := TouchArea { clicked => { root.back(); } }
                 }
                 Rectangle {
@@ -671,7 +700,7 @@ export component ExcludeScreen inherits Rectangle {
                     accessible-role: button;
                     accessible-label: @tr("Skip");
                     accessible-action-default => { if (root.picked != "") { root.skip(root.picked, root.picked-title); } }
-                    Text { text: @tr("Skip"); color: root.picked == "" ? Tokens.line : #ffffff; font-size: 18px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                    Text { text: @tr("Skip"); color: root.picked == "" ? Tokens.line : #ffffff; font-size: Tokens.readable ? 22px : 18px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
                     skip-ta := TouchArea { clicked => { if (root.picked != "") { root.skip(root.picked, root.picked-title); } } }
                 }
             }

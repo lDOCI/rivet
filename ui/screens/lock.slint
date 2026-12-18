@@ -32,7 +32,7 @@ export component LockScreen inherits Rectangle {
             Text {
                 text: root.busy ? @tr("Printing: {}%", round(root.progress * 100)) + (root.remaining-minutes > 0 ? " · " + @tr("{} left", Format.duration(root.remaining-minutes)) : "") : "";
                 color: Tokens.text-2;
-                font-size: 17px;
+                font-size: Tokens.readable ? 20px : 17px;
             }
             if root.pin != "": HorizontalLayout {
                 spacing: 12px;
@@ -45,7 +45,7 @@ export component LockScreen inherits Rectangle {
                     background: root.wrong ? Tokens.danger : i < root.typed-len ? Tokens.accent : Tokens.surface-3;
                 }
             }
-            if root.pin == "": Text { text: @tr("Hold the lock to open."); color: Tokens.text-dim; font-size: 15px; }
+            if root.pin == "": Text { text: @tr("Hold the lock to open."); color: Tokens.text-dim; font-size: Tokens.readable ? 18px : 15px; }
             Rectangle { vertical-stretch: 1; }
             HorizontalLayout {
                 alignment: start;
@@ -60,7 +60,7 @@ export component LockScreen inherits Rectangle {
                         alignment: center;
                         spacing: 10px;
                         VerticalLayout { alignment: center; Icon { d: "M8 2.5h8l5.5 5.5v8L16 21.5H8L2.5 16V8z M12 7.5v5.5 M12 16.5v.5"; size: 22px; weight: 2; color: Tokens.danger; } }
-                        Text { text: @tr("Emergency stop"); color: Tokens.danger; font-size: 16px; font-weight: 700; vertical-alignment: center; }
+                        Text { text: @tr("Emergency stop"); color: Tokens.danger; font-size: Tokens.readable ? 19px : 16px; font-weight: 700; vertical-alignment: center; }
                     }
                     estop := TouchArea { clicked => { root.emergency-stop(); } }
                 }
@@ -78,7 +78,7 @@ export component LockScreen inherits Rectangle {
                     background: k == "" ? transparent : ta.pressed ? Tokens.surface-2 : Tokens.surface-1;
                     accessible-role: button;
                     accessible-label: k == "⌫" ? @tr("Erase") : k;
-                    Text { text: k; color: Tokens.text; font-size: 26px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                    Text { text: k; color: Tokens.text; font-size: Tokens.readable ? 31px : 26px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
                     ta := TouchArea {
                         enabled: k != "";
                         clicked => {
@@ -109,7 +109,7 @@ export component LockScreen inherits Rectangle {
                     alignment: center;
                     spacing: 8px;
                     HorizontalLayout { alignment: center; Icon { d: "M7 11h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2z M8.5 11V8a3.5 3.5 0 0 1 7 0"; size: 40px; weight: 1.9; color: Tokens.accent; } }
-                    Text { text: @tr("Hold to unlock"); color: Tokens.text; font-size: 17px; font-weight: 700; horizontal-alignment: center; }
+                    Text { text: @tr("Hold to unlock"); color: Tokens.text; font-size: Tokens.readable ? 20px : 17px; font-weight: 700; horizontal-alignment: center; }
                 }
                 hold := TouchArea { }
                 Timer { interval: 1s; running: hold.pressed; triggered => { root.unlocked(); } }

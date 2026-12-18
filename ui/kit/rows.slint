@@ -9,7 +9,7 @@ export component LinkRow inherits Rectangle {
     in property <string> value;
     in property <string> icon;
     callback clicked;
-    min-height: 72px;
+    min-height: Tokens.readable ? 92px : 72px;
     border-radius: Tokens.r-m;
     background: ta.pressed ? Tokens.surface-2 : Tokens.surface-1;
     accessible-role: button;
@@ -31,8 +31,8 @@ export component LinkRow inherits Rectangle {
             alignment: center;
             spacing: 2px;
             horizontal-stretch: 1;
-            Text { text: root.title; color: Tokens.text; font-size: Tokens.row-title; font-weight: 700; overflow: elide; }
-            if root.sub != "": Text { text: root.sub; color: Tokens.text-dim; font-size: Tokens.caption; overflow: elide; }
+            Text { text: root.title; color: Tokens.text; font-size: Tokens.row-title; font-weight: 700; wrap: Tokens.readable ? word-wrap : no-wrap; overflow: elide; }
+            if root.sub != "": Text { text: root.sub; color: Tokens.text-dim; font-size: Tokens.caption; wrap: Tokens.readable ? word-wrap : no-wrap; overflow: elide; }
         }
         if root.value != "": Text {
             text: root.value;
@@ -62,13 +62,13 @@ export component InfoRow inherits Rectangle {
             alignment: center;
             spacing: 2px;
             horizontal-stretch: 1;
-            Text { text: root.title; color: Tokens.text; font-size: 17px; font-weight: 600; overflow: elide; }
-            if root.sub != "": Text { text: root.sub; color: Tokens.text-dim; font-size: Tokens.caption; overflow: elide; }
+            Text { text: root.title; color: Tokens.text; font-size: Tokens.readable ? 20px : 17px; font-weight: 600; wrap: Tokens.readable ? word-wrap : no-wrap; overflow: elide; }
+            if root.sub != "": Text { text: root.sub; color: Tokens.text-dim; font-size: Tokens.caption; wrap: Tokens.readable ? word-wrap : no-wrap; overflow: elide; }
         }
         Text {
             text: root.value;
             color: root.value-color;
-            font-size: 17px;
+            font-size: Tokens.readable ? 20px : 17px;
             font-weight: 700;
             vertical-alignment: center;
         }
@@ -95,7 +95,7 @@ export component ActionRow inherits Rectangle {
         padding-bottom: 10px;
         alignment: center;
         spacing: 2px;
-        Text { text: root.title; color: !root.enabled ? Tokens.text-faint : root.danger ? Tokens.danger : Tokens.accent; font-size: 17px; font-weight: 700; }
+        Text { text: root.title; color: !root.enabled ? Tokens.text-faint : root.danger ? Tokens.danger : Tokens.accent; font-size: Tokens.readable ? 20px : 17px; font-weight: 700; }
         if root.sub != "": Text { text: root.sub; color: Tokens.text-dim; font-size: Tokens.caption; }
     }
     ta := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
@@ -125,12 +125,16 @@ export component ToggleRow inherits Rectangle {
     in property <string> sub;
     in-out property <bool> checked;
     callback toggled(bool);
-    min-height: 72px;
+    min-height: Tokens.readable ? 92px : 72px;
     border-radius: Tokens.r-m;
     background: Tokens.surface-1;
     accessible-role: switch;
     accessible-label: root.title;
     accessible-checked: root.checked;
+    accessible-action-default => {
+        root.checked = !root.checked;
+        root.toggled(root.checked);
+    }
     HorizontalLayout {
         padding-left: 18px;
         padding-right: 18px;
@@ -139,8 +143,8 @@ export component ToggleRow inherits Rectangle {
             alignment: center;
             spacing: 2px;
             horizontal-stretch: 1;
-            Text { text: root.title; color: Tokens.text; font-size: Tokens.row-title; font-weight: 700; overflow: elide; }
-            if root.sub != "": Text { text: root.sub; color: Tokens.text-dim; font-size: Tokens.caption; overflow: elide; }
+            Text { text: root.title; color: Tokens.text; font-size: Tokens.row-title; font-weight: 700; wrap: Tokens.readable ? word-wrap : no-wrap; overflow: elide; }
+            if root.sub != "": Text { text: root.sub; color: Tokens.text-dim; font-size: Tokens.caption; wrap: Tokens.readable ? word-wrap : no-wrap; overflow: elide; }
         }
         Switch { on: root.checked; y: (parent.height - self.height) / 2; }
     }
@@ -176,7 +180,7 @@ export component Segmented inherits HorizontalLayout {
         Text {
             text: option;
             color: i == root.selected ? Tokens.accent-ink : Tokens.text;
-            font-size: 15px;
+            font-size: Tokens.readable ? 18px : 15px;
             font-weight: 700;
             horizontal-alignment: center;
             vertical-alignment: center;
@@ -219,8 +223,8 @@ export component SegmentedRow inherits Rectangle {
             min-width: 150px;
             preferred-width: 150px;
             horizontal-stretch: 1;
-            Text { text: root.title; color: Tokens.text; font-size: Tokens.row-title; font-weight: 700; overflow: elide; }
-            if root.sub != "": Text { text: root.sub; color: Tokens.text-dim; font-size: Tokens.caption; overflow: elide; }
+            Text { text: root.title; color: Tokens.text; font-size: Tokens.row-title; font-weight: 700; wrap: Tokens.readable ? word-wrap : no-wrap; overflow: elide; }
+            if root.sub != "": Text { text: root.sub; color: Tokens.text-dim; font-size: Tokens.caption; wrap: Tokens.readable ? word-wrap : no-wrap; overflow: elide; }
         }
         Segmented {
             preferred-width: 280px;
@@ -237,8 +241,8 @@ export component SegmentedRow inherits Rectangle {
         alignment: start;
         VerticalLayout {
             spacing: 2px;
-            Text { text: root.title; color: Tokens.text; font-size: Tokens.row-title; font-weight: 700; overflow: elide; }
-            if root.sub != "": Text { text: root.sub; color: Tokens.text-dim; font-size: Tokens.caption; overflow: elide; }
+            Text { text: root.title; color: Tokens.text; font-size: Tokens.row-title; font-weight: 700; wrap: Tokens.readable ? word-wrap : no-wrap; overflow: elide; }
+            if root.sub != "": Text { text: root.sub; color: Tokens.text-dim; font-size: Tokens.caption; wrap: Tokens.readable ? word-wrap : no-wrap; overflow: elide; }
         }
         Segmented {
             options: root.options;
@@ -279,15 +283,15 @@ export component Tile inherits Rectangle {
         }
         Rectangle { vertical-stretch: 1; }
         Text {
-            height: 24px;
+            height: Tokens.readable ? 32px : 24px;
             text: root.label;
             color: Tokens.text;
-            font-size: 20px;
+            font-size: Tokens.readable ? 24px : 20px;
             font-weight: 800;
             overflow: elide;
         }
         Text {
-            height: 36px;
+            height: Tokens.readable ? 48px : 36px;
             text: root.value != "" ? root.value : root.sub;
             color: Tokens.text-dim;
             font-size: Tokens.caption;

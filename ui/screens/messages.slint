@@ -44,7 +44,7 @@ component MessageItem inherits Rectangle {
                 background: root.tint.with-alpha(0.13);
                 if m.kind == "done": Icon { d: "M5 12.5l4.5 4.5L19 7"; size: 26px; weight: 2.4; color: root.tint; }
                 if m.kind == "stopped": Rectangle { width: 12px; height: 12px; border-radius: 3px; border-width: 2px; border-color: root.tint; }
-                if m.kind == "failed" || root.warn: Text { text: "!"; color: root.tint; font-size: 20px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; }
+                if m.kind == "failed" || root.warn: Text { text: "!"; color: root.tint; font-size: Tokens.readable ? 24px : 20px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; }
                 if m.kind == "save": Icon { d: "M12 19V5 M6 11 l6-6 6 6"; size: 24px; weight: 2.2; color: root.tint; }
                 if m.kind == "news": Icon { d: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M12 11v6 M12 7.5v.5"; size: 24px; weight: 2; color: root.tint; }
             }
@@ -62,7 +62,7 @@ component MessageItem inherits Rectangle {
                     : m.kind == "moonraker" ? @tr("Moonraker warns")
                     : m.title;
                 color: Tokens.text;
-                font-size: 18px;
+                font-size: Tokens.readable ? 22px : 18px;
                 font-weight: 700;
                 overflow: elide;
             }
@@ -71,7 +71,7 @@ component MessageItem inherits Rectangle {
                     : m.kind == "save" ? @tr("after a calibration · tap to save, Klipper restarts")
                     : m.sub;
                 color: Tokens.text-dim;
-                font-size: 14px;
+                font-size: Tokens.readable ? 17px : 14px;
                 wrap: word-wrap;
                 max-height: 40px;
                 overflow: elide;
@@ -80,7 +80,7 @@ component MessageItem inherits Rectangle {
         if m.days >= 0: Text {
             text: m.clock != "" ? m.clock : Format.age(m.days);
             color: Tokens.text-faint;
-            font-size: 14px;
+            font-size: Tokens.readable ? 17px : 14px;
             vertical-alignment: center;
         }
         VerticalLayout {
@@ -112,7 +112,7 @@ export component MessagesScreen inherits VerticalLayout {
             accessible-role: button;
             accessible-label: @tr("Mark all read");
             accessible-action-default => { root.read-all(); }
-            Text { text: @tr("Mark all read"); color: Tokens.text-2; font-size: 15px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+            Text { text: @tr("Mark all read"); color: Tokens.text-2; font-size: Tokens.readable ? 18px : 15px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
             read-ta := TouchArea { clicked => { root.read-all(); } }
         }
     }

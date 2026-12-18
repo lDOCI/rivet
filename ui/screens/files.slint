@@ -66,14 +66,14 @@ component FileCard inherits Rectangle {
             source: root.item.thumb;
             has: root.item.has-thumb;
         }
-        Text { text: root.item.name; color: Tokens.text; font-size: 15px; font-weight: 700; overflow: elide; }
+        Text { text: root.item.name; color: Tokens.text; font-size: Tokens.readable ? 18px : 15px; font-weight: 700; overflow: elide; }
         Text {
             // The prototype's "1 h 23 min · PETG"; until the metadata is read, age and size.
             text: root.item.has-meta && root.item.minutes > 0
                 ? Format.duration(root.item.minutes) + (root.item.material != "" ? " · " + root.item.material : "")
                 : Format.age(root.item.days-ago) + " · " + Format.size(root.item.size-kb);
             color: Tokens.text-dim;
-            font-size: 13px;
+            font-size: Tokens.readable ? 17px : 13px;
             overflow: elide;
         }
     }
@@ -124,11 +124,13 @@ export component FilesScreen inherits VerticalLayout {
 
     property <length> gap: 12px;
     property <length> card-height: 180px;
-    property <int> rows: ceil(root.files.length / 3);
+    property <int> columns: Tokens.readable ? 2 : 3;
+    property <int> rows: ceil(root.files.length / root.columns);
     property <int> first-row: floor(max(0px, -root.scroll-y) / (root.card-height + root.gap));
-    init => { root.window(root.first-row * 3); }
-    changed first-row => { root.window(root.first-row * 3); }
-    changed files => { root.window(root.first-row * 3); }
+    init => { root.window(root.first-row * root.columns); }
+    changed first-row => { root.window(root.first-row * root.columns); }
+    changed columns => { root.window(root.first-row * root.columns); }
+    changed files => { root.window(root.first-row * root.columns); }
 
     if !root.select-mode: Header {
         title: root.usb-count > 0 ? "" : @tr("Files");
@@ -143,7 +145,7 @@ export component FilesScreen inherits VerticalLayout {
             HorizontalLayout {
                 padding: 5px;
                 spacing: 4px;
-                for name[i] in [@tr("On the printer · {}", root.local-count), @tr("USB · {}", root.usb-count)]: Rectangle {
+                for name[i] in [Tokens.readable ? @tr("Printer · {}", root.local-count) : @tr("On the printer · {}", root.local-count), @tr("USB · {}", root.usb-count)]: Rectangle {
                     preferred-width: 0px;
                     min-width: 0px;
                     horizontal-stretch: 1;
@@ -154,7 +156,7 @@ export component FilesScreen inherits VerticalLayout {
                     Text {
                         text: name;
                         color: (i == 1) == root.on-usb ? Tokens.accent-ink : Tokens.text-2;
-                        font-size: 17px;
+                        font-size: Tokens.readable ? 20px : 17px;
                         font-weight: 700;
                         horizontal-alignment: center;
                         vertical-alignment: center;
@@ -179,7 +181,7 @@ export component FilesScreen inherits VerticalLayout {
                 height: 18px;
                 border-radius: 9px;
                 background: Tokens.accent;
-                badge := Text { text: root.queue-count; color: Tokens.accent-ink; font-size: 11px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; }
+                badge := Text { text: root.queue-count; color: Tokens.accent-ink; font-size: Tokens.readable ? 17px : 11px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; }
             }
             queue-ta := TouchArea { clicked => { root.queue(); } }
         }
@@ -238,9 +240,9 @@ export component FilesScreen inherits VerticalLayout {
         Rectangle {
             height: root.rows * root.card-height + max(0, root.rows - 1) * root.gap;
             for item[i] in root.files: FileCard {
-                property <length> w: (parent.width - 2 * root.gap) / 3;
-                x: mod(i, 3) * (self.w + root.gap);
-                y: floor(i / 3) * (root.card-height + root.gap);
+                property <length> w: (parent.width - (root.columns - 1) * root.gap) / root.columns;
+                x: mod(i, root.columns) * (self.w + root.gap);
+                y: floor(i / root.columns) * (root.card-height + root.gap);
                 width: self.w;
                 height: root.card-height;
                 item: item;
@@ -271,7 +273,7 @@ export component FilesScreen inherits VerticalLayout {
             Text {
                 text: root.selected-count > 0 ? @tr("To queue {}", root.selected-count) : @tr("To queue");
                 color: root.selected-count > 0 ? Tokens.text : Tokens.text-faint;
-                font-size: 17px;
+                font-size: Tokens.readable ? 20px : 17px;
                 font-weight: 700;
                 horizontal-alignment: center;
                 vertical-alignment: center;
@@ -288,7 +290,7 @@ export component FilesScreen inherits VerticalLayout {
             Text {
                 text: root.selected-count > 0 ? @tr("Delete {}", root.selected-count) : @tr("Delete");
                 color: root.selected-count > 0 ? #ffffff : Tokens.text-faint;
-                font-size: 17px;
+                font-size: Tokens.readable ? 20px : 17px;
                 font-weight: 800;
                 horizontal-alignment: center;
                 vertical-alignment: center;
@@ -314,7 +316,7 @@ export component TextLine inherits Rectangle {
             horizontal-stretch: 0;
             text: root.text;
             color: Tokens.text;
-            font-size: 19px;
+            font-size: Tokens.readable ? 23px : 19px;
             font-weight: 600;
             vertical-alignment: center;
             overflow: elide;
@@ -332,7 +334,7 @@ export component TextLine inherits Rectangle {
         width: parent.width - 48px;
         text: root.placeholder;
         color: Tokens.text-faint;
-        font-size: 19px;
+        font-size: Tokens.readable ? 23px : 19px;
         vertical-alignment: center;
         overflow: elide;
     }
@@ -454,10 +456,10 @@ component CheckRow inherits Rectangle {
                 border-radius: 13px;
                 background: root.ok ? Tokens.accent-soft : #fbbf2426;
                 if root.ok: Icon { d: "m5 12 5 5 9-10"; size: 14px; weight: 3; color: Tokens.accent; }
-                if !root.ok: Text { text: "!"; color: Tokens.warn; font-size: 15px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; }
+                if !root.ok: Text { text: "!"; color: Tokens.warn; font-size: Tokens.readable ? 18px : 15px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; }
             }
         }
-        Text { text: root.text; color: Tokens.text; font-size: 15px; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+        Text { text: root.text; color: Tokens.text; font-size: Tokens.readable ? 18px : 15px; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
     }
 }
 
@@ -476,7 +478,7 @@ component Chip inherits Rectangle {
             alignment: center;
             Rectangle { width: 10px; height: 10px; border-radius: 5px; background: root.dot; }
         }
-        Text { text: root.text; color: Tokens.text; font-size: 15px; font-weight: 600; vertical-alignment: center; }
+        Text { text: root.text; color: Tokens.text; font-size: Tokens.readable ? 18px : 15px; font-weight: 600; vertical-alignment: center; }
     }
 }
 
@@ -596,7 +598,7 @@ export component FileScreen inherits Rectangle {
                             alignment: center;
                             Icon { d: "M7.5 4.8v14.4a1 1 0 0 0 1.5.86l11.6-7.2a1 1 0 0 0 0-1.72L9 3.94a1 1 0 0 0-1.5.86z"; size: 24px; filled: true; weight: 0; color: Tokens.accent-ink; }
                         }
-                        Text { text: @tr("Print"); color: Tokens.accent-ink; font-size: 20px; font-weight: 800; vertical-alignment: center; }
+                        Text { text: @tr("Print"); color: Tokens.accent-ink; font-size: Tokens.readable ? 24px : 20px; font-weight: 800; vertical-alignment: center; }
                     }
                     go := TouchArea { clicked => { root.print-file(); } }
                 }

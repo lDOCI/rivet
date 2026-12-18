@@ -21,7 +21,7 @@ component Big inherits Rectangle {
     Text {
         text: root.text;
         color: !root.enabled ? Tokens.text-faint : root.primary ? Tokens.accent-ink : Tokens.text;
-        font-size: 18px;
+        font-size: Tokens.readable ? 22px : 18px;
         font-weight: root.primary ? 800 : 700;
         horizontal-alignment: center;
         vertical-alignment: center;
@@ -124,7 +124,7 @@ export component FilamentScreen inherits VerticalLayout {
         VerticalLayout {
             alignment: center;
             spacing: 10px;
-            Text { text: @tr("Load filament · step {} of 3", root.step); color: Tokens.text-2; font-size: 15px; font-weight: 600; }
+            Text { text: @tr("Load filament · step {} of 3", root.step); color: Tokens.text-2; font-size: Tokens.readable ? 18px : 15px; font-weight: 600; }
             HorizontalLayout {
                 spacing: 6px;
                 height: 5px;
@@ -154,7 +154,7 @@ export component FilamentScreen inherits VerticalLayout {
                     : root.step == 2 ? @tr("Push the strand in as far as it goes")
                     : @tr("Is the right colour coming out?");
                 color: Tokens.text;
-                font-size: 26px;
+                font-size: Tokens.readable ? 31px : 26px;
                 font-weight: 800;
                 wrap: word-wrap;
             }
@@ -163,7 +163,7 @@ export component FilamentScreen inherits VerticalLayout {
                     : root.step == 2 ? (root.hot ? @tr("Push the end into the extruder until it stops, hold it, then pull 50 mm.") : @tr("Nozzle {}° of {}°: wait until it is hot, then push the strand in.", round(root.nozzle), root.preset.nozzle))
                     : @tr("If the old colour still comes out, purge some more.") + (root.purged > 0 ? " " + @tr("Purged: {} mm.", root.purged) : "");
                 color: Tokens.text-2;
-                font-size: 17px;
+                font-size: Tokens.readable ? 20px : 17px;
                 wrap: word-wrap;
             }
             if root.step == 1: HorizontalLayout {
@@ -181,8 +181,8 @@ export component FilamentScreen inherits VerticalLayout {
                     accessible-action-default => { root.picked = i; }
                     VerticalLayout {
                         alignment: center;
-                        Text { text: p.name; color: i == root.picked ? Tokens.accent-ink : Tokens.text; font-size: 18px; font-weight: 800; horizontal-alignment: center; }
-                        Text { text: p.nozzle + "°"; color: i == root.picked ? Tokens.accent-ink : Tokens.text-dim; font-size: 13px; horizontal-alignment: center; }
+                        Text { text: p.name; color: i == root.picked ? Tokens.accent-ink : Tokens.text; font-size: Tokens.readable ? 22px : 18px; font-weight: 800; horizontal-alignment: center; }
+                        Text { text: p.nozzle + "°"; color: i == root.picked ? Tokens.accent-ink : Tokens.text-dim; font-size: Tokens.readable ? 17px : 13px; horizontal-alignment: center; }
                     }
                     TouchArea { clicked => { root.picked = i; } }
                 }
@@ -198,7 +198,7 @@ export component FilamentScreen inherits VerticalLayout {
                     border-color: Tokens.accent;
                     accessible-role: button;
                     accessible-label: @tr("{} mm", mm);
-                    Text { text: @tr("{} mm", mm); color: Tokens.text; font-size: 17px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                    Text { text: @tr("{} mm", mm); color: Tokens.text; font-size: Tokens.readable ? 20px : 17px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
                     TouchArea { clicked => { root.amount = mm; } }
                 }
                 // Any length on the keypad; once typed, the button shows it.
@@ -211,7 +211,7 @@ export component FilamentScreen inherits VerticalLayout {
                     border-color: Tokens.accent;
                     accessible-role: button;
                     accessible-label: @tr("Custom…");
-                    Text { text: parent.own ? @tr("{} mm", root.amount) : @tr("Custom…"); color: Tokens.text; font-size: 17px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                    Text { text: parent.own ? @tr("{} mm", root.amount) : @tr("Custom…"); color: Tokens.text; font-size: Tokens.readable ? 20px : 17px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
                     TouchArea { clicked => { root.edit-amount(); } }
                 }
             }

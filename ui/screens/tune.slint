@@ -52,7 +52,7 @@ export component FansScreen inherits VerticalLayout {
     }
 
     Header { title: @tr("Fans"); back-clicked => { root.back(); } }
-    Text { text: @tr("The slicer may change the part fan on the next layer."); color: Tokens.text-dim; font-size: 15px; }
+    Text { text: @tr("The slicer may change the part fan on the next layer."); color: Tokens.text-dim; font-size: Tokens.readable ? 18px : 15px; }
     HorizontalLayout {
         vertical-stretch: 1;
         spacing: 16px;
@@ -156,12 +156,12 @@ export component ZOffsetScreen inherits HorizontalLayout {
                 vertical-alignment: center;
                 TouchArea { clicked => { root.edit("z"); } }
             }
-            Text { text: @tr("mm"); color: Tokens.text-dim; font-size: 26px; font-weight: 800; vertical-alignment: bottom; height: 66px; }
+            Text { text: @tr("mm"); color: Tokens.text-dim; font-size: Tokens.readable ? 31px : 26px; font-weight: 800; vertical-alignment: bottom; height: 66px; }
         }
         Text {
             text: @tr("Not sticking: lower the nozzle.\nScraping or the layer is see-through: raise it.");
             color: Tokens.text-2;
-            font-size: 16px;
+            font-size: Tokens.readable ? 19px : 16px;
             wrap: word-wrap;
         }
     }
@@ -172,8 +172,8 @@ export component ZOffsetScreen inherits HorizontalLayout {
         spacing: 10px;
         HorizontalLayout {
             spacing: 10px;
-            Text { horizontal-stretch: 1; preferred-width: 0px; text: @tr("Raise nozzle"); color: Tokens.text-dim; font-size: 15px; font-weight: 600; horizontal-alignment: center; }
-            Text { horizontal-stretch: 1; preferred-width: 0px; text: @tr("Lower nozzle"); color: Tokens.text-dim; font-size: 15px; font-weight: 600; horizontal-alignment: center; }
+            Text { horizontal-stretch: 1; preferred-width: 0px; text: @tr("Raise nozzle"); color: Tokens.text-dim; font-size: Tokens.readable ? 18px : 15px; font-weight: 600; horizontal-alignment: center; }
+            Text { horizontal-stretch: 1; preferred-width: 0px; text: @tr("Lower nozzle"); color: Tokens.text-dim; font-size: Tokens.readable ? 18px : 15px; font-weight: 600; horizontal-alignment: center; }
         }
         HorizontalLayout {
             vertical-stretch: 1;
@@ -202,7 +202,7 @@ export component ZOffsetScreen inherits HorizontalLayout {
                 Text {
                     text: @tr("Back to {}", Format.fixed(root.z-start, 2));
                     color: Tokens.text-2;
-                    font-size: 16px;
+                    font-size: Tokens.readable ? 19px : 16px;
                     font-weight: 600;
                     horizontal-alignment: center;
                     vertical-alignment: center;
@@ -215,7 +215,7 @@ export component ZOffsetScreen inherits HorizontalLayout {
                 horizontal-stretch: 1;
                 border-radius: Tokens.r-m;
                 background: fine.pressed ? Tokens.surface-2 : Tokens.surface-1;
-                Text { text: @tr("Fine tune"); color: Tokens.text-2; font-size: 15px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+                Text { text: @tr("Fine tune"); color: Tokens.text-2; font-size: Tokens.readable ? 18px : 15px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
                 fine := TouchArea { clicked => { root.wizard(); } }
             }
         }
@@ -225,7 +225,7 @@ export component ZOffsetScreen inherits HorizontalLayout {
             background: save.pressed ? Tokens.accent.darker(15%) : Tokens.accent;
             accessible-role: button;
             accessible-label: @tr("Save");
-            Text { text: @tr("Save"); color: Tokens.accent-ink; font-size: 17px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; }
+            Text { text: @tr("Save"); color: Tokens.accent-ink; font-size: Tokens.readable ? 20px : 17px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; }
             save := TouchArea { clicked => { root.save(); } }
         }
     }

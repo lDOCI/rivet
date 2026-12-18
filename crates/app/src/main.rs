@@ -426,6 +426,12 @@ fn wire_callbacks(ui: &AppWindow, tx: &mpsc::UnboundedSender<Command>) {
         });
     }
     ui.on_check_operation(send(Command::CheckOperation));
+    {
+        let tx = tx.clone();
+        ui.on_resume_temperature(move |decision| {
+            let _ = tx.send(Command::ResumeDecision(decision));
+        });
+    }
     ui.on_test_sound(send(Command::TestSound));
     ui.on_clear_console(send(Command::ClearConsole));
     // Typing is plain string editing, done here: Slint has no string slicing.
