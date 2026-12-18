@@ -23,7 +23,7 @@ component KeyCap inherits Rectangle {
     if !root.drawn: Text {
         text: root.label;
         color: root.primary ? Tokens.accent-ink : Tokens.text;
-        font-size: 19px;
+        font-size: Tokens.readable ? 23px : 19px;
         font-weight: 600;
         horizontal-alignment: center;
         vertical-alignment: center;

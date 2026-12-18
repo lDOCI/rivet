@@ -2493,3 +2493,33 @@ msgstr "Проверить завершение"
 
 msgid "The printer has finished processing commands. Check the filament before continuing."
 msgstr "Принтер завершил обработку команд. Проверьте филамент перед продолжением."
+
+msgid "Check resume temperature"
+msgstr "Температура продолжения"
+
+msgid "The pause saved {}°, but the printing temperature is {}°. Choose the temperature before resuming."
+msgstr "Пауза сохранила {}°, а температура печати — {}°. Выберите температуру перед продолжением."
+
+msgid "Confirm the printing temperature before resuming: {}°."
+msgstr "Подтвердите температуру печати перед продолжением: {}°."
+
+msgid "Resume at {}°"
+msgstr "Продолжить · {}°"
+
+msgid "Keep {}°"
+msgstr "Оставить {}°"
+
+msgid "Large text"
+msgstr "Крупный текст"
+
+msgid "larger labels and high contrast"
+msgstr "увеличенные подписи и высокий контраст"
+
+msgid "Layer {} / {}"
+msgstr "Слой {} / {}"
+
+msgid "Done at {}"
+msgstr "Готово в {}"
+
+msgid "Printer · {}"
+msgstr "Принтер · {}"

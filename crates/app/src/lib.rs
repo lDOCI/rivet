@@ -12,6 +12,7 @@ pub mod logfile;
 pub mod macros;
 pub mod operation;
 pub mod resonance;
+pub mod resume;
 pub mod sound;
 pub mod sweep_progress;
 pub mod theme;

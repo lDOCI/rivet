@@ -54,7 +54,7 @@ export component VBar inherits VerticalLayout {
     Text {
         text: root.off-at-zero && root.shown == 0 ? @tr("Off") : round(root.shown) + root.unit;
         color: Tokens.text;
-        font-size: 24px;
+        font-size: Tokens.readable ? 29px : 24px;
         font-weight: 800;
         horizontal-alignment: center;
     }
@@ -99,14 +99,14 @@ export component VBar inherits VerticalLayout {
         spacing: 6px;
         SecondaryButton {
             text: "−";
-            font-size: 26px;
+            font-size: Tokens.readable ? 31px : 26px;
             min-width: 0px;
             min-height: 56px;
             clicked => { root.nudge-to(root.clamp-step(root.shown - root.big-step)); }
         }
         SecondaryButton {
             text: "+";
-            font-size: 26px;
+            font-size: Tokens.readable ? 31px : 26px;
             min-width: 0px;
             min-height: 56px;
             clicked => { root.nudge-to(root.clamp-step(root.shown + root.big-step)); }
@@ -139,7 +139,7 @@ export component Stepper inherits Rectangle {
         SecondaryButton { width: 64px; height: 64px; y: (parent.height - 64px) / 2; text: "−"; font-size: 30px; clicked => { root.decrement(); } }
         Rectangle {
             width: 120px;
-            Text { text: root.label; color: Tokens.text; font-size: 22px; font-weight: 800; }
+            Text { text: root.label; color: Tokens.text; font-size: Tokens.readable ? 26px : 22px; font-weight: 800; }
             TouchArea { clicked => { root.edit(); } }
         }
         SecondaryButton { width: 64px; height: 64px; y: (parent.height - 64px) / 2; text: "+"; font-size: 30px; clicked => { root.increment(); } }
@@ -181,15 +181,15 @@ export component FineStepper inherits Rectangle {
                 overflow: elide;
             }
         }
-        SecondaryButton { width: 64px; height: 64px; y: (parent.height - 64px) / 2; text: "−" + root.big; font-size: 16px; clicked => { root.step(-root.big-step); } }
-        SecondaryButton { width: 64px; height: 64px; y: (parent.height - 64px) / 2; text: "−" + root.small; font-size: 16px; clicked => { root.step(-root.small-step); } }
+        SecondaryButton { width: 64px; height: 64px; y: (parent.height - 64px) / 2; text: "−" + root.big; font-size: Tokens.readable ? 19px : 16px; clicked => { root.step(-root.big-step); } }
+        SecondaryButton { width: 64px; height: 64px; y: (parent.height - 64px) / 2; text: "−" + root.small; font-size: Tokens.readable ? 19px : 16px; clicked => { root.step(-root.small-step); } }
         Rectangle {
             width: 104px;
-            Text { text: root.label; color: root.changed ? Tokens.accent-hi : Tokens.text; font-size: 26px; font-weight: 800; }
+            Text { text: root.label; color: root.changed ? Tokens.accent-hi : Tokens.text; font-size: Tokens.readable ? 31px : 26px; font-weight: 800; }
             TouchArea { clicked => { root.edit(); } }
         }
-        SecondaryButton { width: 64px; height: 64px; y: (parent.height - 64px) / 2; text: "+" + root.small; font-size: 16px; clicked => { root.step(root.small-step); } }
-        SecondaryButton { width: 64px; height: 64px; y: (parent.height - 64px) / 2; text: "+" + root.big; font-size: 16px; clicked => { root.step(root.big-step); } }
+        SecondaryButton { width: 64px; height: 64px; y: (parent.height - 64px) / 2; text: "+" + root.small; font-size: Tokens.readable ? 19px : 16px; clicked => { root.step(root.small-step); } }
+        SecondaryButton { width: 64px; height: 64px; y: (parent.height - 64px) / 2; text: "+" + root.big; font-size: Tokens.readable ? 19px : 16px; clicked => { root.step(root.big-step); } }
     }
 }
 
@@ -257,7 +257,7 @@ export component SliderRow inherits Rectangle {
             width: 86px;
             text: root.off-at-zero && root.shown == 0 ? @tr("Off") : round(root.shown) + root.unit;
             color: Tokens.text;
-            font-size: 20px;
+            font-size: Tokens.readable ? 24px : 20px;
             font-weight: 800;
             horizontal-alignment: right;
             vertical-alignment: center;

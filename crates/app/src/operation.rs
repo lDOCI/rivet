@@ -33,7 +33,7 @@ pub fn macro_kind(script: &str) -> Option<Kind> {
             "LOAD_FILAMENT" => Some(Kind::Load),
             "UNLOAD_FILAMENT" => Some(Kind::Unload),
             "PURGE_FILAMENT" => Some(Kind::Purge),
-            "RESUME" => Some(Kind::Resume),
+            "RESUME" | "_INTERACTIVE_LOAD_END" => Some(Kind::Resume),
             _ => None,
         }
     })

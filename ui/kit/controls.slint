@@ -96,9 +96,10 @@ export component PrimaryButton inherits Rectangle {
         }
         if root.sub != "": Text {
             text: root.sub;
+            wrap: Tokens.readable ? word-wrap : no-wrap;
             color: root.status ? Tokens.text-2 : root.enabled ? Tokens.accent-ink : Tokens.text-faint;
             opacity: root.status ? 1 : 0.75;
-            font-size: 13px;
+            font-size: Tokens.readable ? 17px : 13px;
             horizontal-alignment: center;
         }
     }
@@ -112,7 +113,7 @@ export component PrimaryButton inherits Rectangle {
 export component SecondaryButton inherits Rectangle {
     in property <string> text;
     in property <length> radius: Tokens.r-s;
-    in property <length> font-size: 17px;
+    in property <length> font-size: Tokens.readable ? 20px : 17px;
     in property <color> fg: Tokens.text;
     in property <bool> enabled: true;
     callback clicked;
@@ -183,7 +184,7 @@ export component ActionTile inherits Rectangle {
     opacity: root.enabled ? 1 : 0.45;
     // Icon and label centred together, 6 px apart. The print screen sizes its tiles
     // to their Russian labels («Продолжить», «Подстройка»), so they stay inside.
-    property <length> label-h: 19px;
+    property <length> label-h: Tokens.readable ? (root.width < 130px ? 44px : 22px) : 19px;
     property <length> top: (root.height - 26px - 6px - root.label-h) / 2;
     Icon {
         x: (root.width - 26px) / 2;
@@ -194,13 +195,15 @@ export component ActionTile inherits Rectangle {
         color: root.danger ? Tokens.danger : Tokens.text;
     }
     Text {
-        x: -12px;
+        x: Tokens.readable ? 4px : -12px;
         y: root.top + 32px;
-        width: root.width + 24px;
+        width: Tokens.readable ? root.width - 8px : root.width + 24px;
         height: root.label-h;
         text: root.text;
+        wrap: word-wrap;
+        overflow: elide;
         color: root.danger ? Tokens.danger : Tokens.text;
-        font-size: 13px;
+        font-size: Tokens.readable ? 17px : 13px;
         font-weight: 600;
         horizontal-alignment: center;
         vertical-alignment: center;

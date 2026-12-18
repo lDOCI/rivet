@@ -9,6 +9,112 @@ import { GraphLine } from "heat-extra.slint";
 // One probed point: its height and colour (blue lower, orange higher).
 export struct MeshCell { text: string, color: color }
 
+component MeshExplanation inherits VerticalLayout {
+    in property <float> range;
+    in property <string> profile;
+    min-width: 0px;
+    spacing: 10px;
+    if root.range >= 0: HorizontalLayout {
+        alignment: start;
+        Rectangle {
+            horizontal-stretch: Tokens.readable ? 1 : 0;
+            min-width: 0px;
+            height: Tokens.readable ? warning.preferred-height + 20px : 34px;
+            border-radius: 17px;
+            background: root.range <= 0.3 ? Tokens.accent-soft : #fbbf2426;
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                warning := Text {
+                    wrap: Tokens.readable ? word-wrap : no-wrap;
+                    text: root.range <= 0.3 ? @tr("Fine: the mesh compensates") : @tr("Uneven: level the bed with its screws");
+                    color: root.range <= 0.3 ? Tokens.accent-hi : Tokens.warn;
+                    font-size: Tokens.readable ? 18px : 15px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+    if !Tokens.readable: Text {
+        text: (root.profile != "" ? @tr("Profile “{}”.", root.profile) : @tr("No profile loaded.")) + " " + @tr("Over 0.3 mm: level the bed with its screws.");
+        color: Tokens.text-dim;
+        font-size: Tokens.readable ? 18px : 15px;
+        wrap: word-wrap;
+    }
+}
+
+component MeshDetails inherits VerticalLayout {
+    in property <float> range;
+    in property <string> profile;
+    in property <[string]> profiles;
+    in property <string> profiles-text;
+    in property <bool> busy;
+    in property <bool> printing;
+    in property <int> bed-temp;
+    in property <float> bed-now;
+    callback edit-bed;
+    callback probe;
+    callback open-profiles;
+
+    horizontal-stretch: 1;
+    min-width: 0px;
+    spacing: 10px;
+    if !Tokens.readable: VerticalLayout {
+        spacing: 10px;
+    Text { text: @tr("Spread across the bed"); color: Tokens.text-dim; font-size: Tokens.readable ? 18px : 15px; font-weight: 600; }
+    HorizontalLayout {
+        alignment: start;
+        spacing: 6px;
+        Text { text: root.range >= 0 ? Format.fixed(root.range, 2) : "—"; color: Tokens.text; font-size: 64px; font-weight: 800; }
+        Text { text: @tr("mm"); color: Tokens.text-dim; font-size: Tokens.readable ? 31px : 26px; font-weight: 800; vertical-alignment: bottom; }
+    }
+    }
+    if Tokens.readable: HorizontalLayout {
+        height: 64px;
+        spacing: 12px;
+        Text {
+            text: @tr("Spread across the bed");
+            color: Tokens.text-dim;
+            font-size: 18px;
+            font-weight: 600;
+            wrap: word-wrap;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 4px;
+            Text { text: root.range >= 0 ? Format.fixed(root.range, 2) : "—"; color: Tokens.text; font-size: 48px; font-weight: 800; vertical-alignment: center; }
+            Text { text: @tr("mm"); color: Tokens.text-dim; font-size: 22px; font-weight: 800; vertical-alignment: center; }
+        }
+    }
+    MeshExplanation { range: root.range; profile: root.profile; }
+    Rectangle { vertical-stretch: 1; }
+    LinkRow {
+        title: @tr("Bed heat");
+        value: round(root.bed-now) + "° / " + root.bed-temp + "°";
+        clicked => { root.edit-bed(); }
+    }
+    PrimaryButton {
+        min-height: 80px;
+        text: root.busy ? @tr("Probing…") : @tr("Probe again");
+        sub: root.printing ? @tr("after the print") : @tr("heats, wipes the nozzle, probes");
+        enabled: !root.busy && !root.printing;
+        clicked => { root.probe(); }
+    }
+    if root.profiles.length > 0: Rectangle {
+        height: 64px;
+        border-radius: 20px;
+        background: prof-ta.pressed ? Tokens.surface-2 : Tokens.surface-1;
+        accessible-role: button;
+        accessible-label: @tr("Profiles");
+        accessible-action-default => { root.open-profiles(); }
+        Text { text: @tr("Profiles: {} ›", root.profiles-text); color: Tokens.text; font-size: Tokens.readable ? 19px : 16px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
+        prof-ta := TouchArea { clicked => { root.open-profiles(); } }
+    }
+}
+
 export component BedMeshScreen inherits Rectangle {
     horizontal-stretch: 1;
     // Rows from the back of the bed to the front, as seen from above.
@@ -37,7 +143,7 @@ export component BedMeshScreen inherits Rectangle {
             spacing: 10px;
             HorizontalLayout { spacing: 14px; height: Tokens.touch; Header { title: @tr("Bed mesh"); back-clicked => { root.back(); } } }
             grid := Rectangle {
-                height: 348px;
+                height: Tokens.readable ? 314px : 348px;
                 border-radius: 24px;
                 background: Tokens.surface-1;
                 accessible-role: image;
@@ -52,75 +158,24 @@ export component BedMeshScreen inherits Rectangle {
                     height: grid.ch;
                     border-radius: 10px;
                     background: c.color;
-                    Text { text: c.text; color: #ffffff; font-size: root.cols > 6 ? 10px : 13px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                    Text { text: c.text; color: #ffffff; font-size: Tokens.readable ? (root.cols > 6 ? 12px : 17px) : (root.cols > 6 ? 10px : 13px); font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
                 }
                 if root.cells.length == 0: Text { text: @tr("No mesh yet"); color: Tokens.text-dim; font-size: Tokens.body; horizontal-alignment: center; vertical-alignment: center; }
             }
             HorizontalLayout {
                 spacing: 10px;
-                Text { text: @tr("lower"); color: Tokens.text-dim; font-size: 13px; vertical-alignment: center; }
+                Text { text: @tr("lower"); color: Tokens.text-dim; font-size: Tokens.readable ? 17px : 13px; vertical-alignment: center; }
                 VerticalLayout { alignment: center; horizontal-stretch: 1; Rectangle { height: 6px; border-radius: 3px; background: @linear-gradient(90deg, #2563eb 0%, #2a2f37 50%, #ea580c 100%); } }
-                Text { text: @tr("higher"); color: Tokens.text-dim; font-size: 13px; vertical-alignment: center; }
+                Text { text: @tr("higher"); color: Tokens.text-dim; font-size: Tokens.readable ? 17px : 13px; vertical-alignment: center; }
             }
         }
-        VerticalLayout {
-            horizontal-stretch: 1;
-            spacing: 10px;
-            Text { text: @tr("Spread across the bed"); color: Tokens.text-dim; font-size: 15px; font-weight: 600; }
-            HorizontalLayout {
-                alignment: start;
-                spacing: 6px;
-                Text { text: root.range >= 0 ? Format.fixed(root.range, 2) : "—"; color: Tokens.text; font-size: 64px; font-weight: 800; }
-                Text { text: @tr("mm"); color: Tokens.text-dim; font-size: 26px; font-weight: 800; vertical-alignment: bottom; }
-            }
-            if root.range >= 0: HorizontalLayout {
-                alignment: start;
-                Rectangle {
-                    height: 34px;
-                    border-radius: 17px;
-                    background: root.range <= 0.3 ? Tokens.accent-soft : #fbbf2426;
-                    HorizontalLayout {
-                        padding-left: 14px;
-                        padding-right: 14px;
-                        Text {
-                            text: root.range <= 0.3 ? @tr("Fine: the mesh compensates") : @tr("Uneven: level the bed with its screws");
-                            color: root.range <= 0.3 ? Tokens.accent-hi : Tokens.warn;
-                            font-size: 15px;
-                            font-weight: 600;
-                            vertical-alignment: center;
-                        }
-                    }
-                }
-            }
-            Text {
-                text: (root.profile != "" ? @tr("Profile “{}”.", root.profile) : @tr("No profile loaded.")) + " " + @tr("Over 0.3 mm: level the bed with its screws.");
-                color: Tokens.text-dim;
-                font-size: 15px;
-                wrap: word-wrap;
-            }
-            Rectangle { vertical-stretch: 1; }
-            LinkRow {
-                title: @tr("Bed heat");
-                value: round(root.bed-now) + "° / " + root.bed-temp + "°";
-                clicked => { root.edit-bed(); }
-            }
-            PrimaryButton {
-                min-height: 80px;
-                text: root.busy ? @tr("Probing…") : @tr("Probe again");
-                sub: root.printing ? @tr("after the print") : @tr("heats, wipes the nozzle, probes");
-                enabled: !root.busy && !root.printing;
-                clicked => { root.probe(); }
-            }
-            if root.profiles.length > 0: Rectangle {
-                height: 64px;
-                border-radius: 20px;
-                background: prof-ta.pressed ? Tokens.surface-2 : Tokens.surface-1;
-                accessible-role: button;
-                accessible-label: @tr("Profiles");
-                accessible-action-default => { root.open-profiles(); }
-                Text { text: @tr("Profiles: {} ›", root.profiles-text); color: Tokens.text; font-size: 16px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
-                prof-ta := TouchArea { clicked => { root.open-profiles(); } }
-            }
+        MeshDetails {
+            range: root.range; profile: root.profile; profiles: root.profiles;
+            profiles-text: root.profiles-text; busy: root.busy; printing: root.printing;
+            bed-temp: root.bed-temp; bed-now: root.bed-now;
+            edit-bed => { root.edit-bed(); }
+            probe => { root.probe(); }
+            open-profiles => { root.open-profiles(); }
         }
     }
     in property <string> profiles-text;
@@ -189,7 +244,7 @@ component ScrewHead inherits Rectangle {
     VerticalLayout {
         alignment: center;
         spacing: 4px;
-        Text { text: root.name; color: Tokens.text-dim; font-size: 13px; horizontal-alignment: center; }
+        Text { text: root.name; color: Tokens.text-dim; font-size: Tokens.readable ? 17px : 13px; horizontal-alignment: center; }
         HorizontalLayout {
             alignment: center;
             Rectangle {
@@ -219,14 +274,14 @@ component ScrewHead inherits Rectangle {
         Text {
             text: root.dial.minutes > 0 ? root.dial.minutes + "′ (" + root.deg + "°)" : "✓";
             color: root.dial.minutes > 0 ? Tokens.text : Tokens.accent;
-            font-size: 17px;
+            font-size: Tokens.readable ? 20px : 17px;
             font-weight: 800;
             horizontal-alignment: center;
         }
         Text {
             text: root.dial.minutes == 0 ? @tr("level") : root.dial.cw ? @tr("clockwise") : @tr("anticlockwise");
             color: Tokens.text-dim;
-            font-size: 12px;
+            font-size: Tokens.readable ? 17px : 12px;
             horizontal-alignment: center;
         }
     }
@@ -267,8 +322,8 @@ export component ScrewsScreen inherits Rectangle {
                 background: Tokens.surface-1;
                 accessible-role: image;
                 accessible-label: @tr("the bed from above");
-                Text { y: 8px; text: @tr("back"); color: Tokens.text-faint; font-size: 12px; horizontal-alignment: center; width: parent.width; }
-                Text { y: parent.height - 22px; text: @tr("front"); color: Tokens.text-faint; font-size: 12px; horizontal-alignment: center; width: parent.width; }
+                Text { y: 8px; text: @tr("back"); color: Tokens.text-faint; font-size: Tokens.readable ? 17px : 12px; horizontal-alignment: center; width: parent.width; }
+                Text { y: parent.height - 22px; text: @tr("front"); color: Tokens.text-faint; font-size: Tokens.readable ? 17px : 12px; horizontal-alignment: center; width: parent.width; }
                 if root.dials.length == 0: Text {
                     text: @tr("No mesh yet");
                     color: Tokens.text-dim;
@@ -293,20 +348,20 @@ export component ScrewsScreen inherits Rectangle {
             if root.before >= 0: Text {
                 text: root.turning ? @tr("Spread {} → {} mm", Format.fixed(root.before, 2), Format.fixed(root.after, 2)) : @tr("Level: nothing to turn");
                 color: Tokens.text;
-                font-size: 20px;
+                font-size: Tokens.readable ? 24px : 20px;
                 font-weight: 800;
                 wrap: word-wrap;
             }
             Text {
                 text: @tr("Hold the nut under the bed with a spanner, turn the screw from above. Clockwise lowers the corner, anticlockwise raises it. Then probe again.");
                 color: Tokens.text-2;
-                font-size: 15px;
+                font-size: Tokens.readable ? 18px : 15px;
                 wrap: word-wrap;
             }
             if root.dials.length == 4 && (root.dials[0].limited || root.dials[1].limited || root.dials[2].limited || root.dials[3].limited): Text {
                 text: @tr("A screw is far out: turn as shown and probe again.");
                 color: Tokens.warn;
-                font-size: 14px;
+                font-size: Tokens.readable ? 17px : 14px;
                 wrap: word-wrap;
             }
             Rectangle { vertical-stretch: 1; }
@@ -358,9 +413,9 @@ component ResponsePlot inherits Rectangle {
             x: (f - 5) / 145 * parent.width;
             width: 1px;
             background: Tokens.surface-2;
-            Text { x: -20px; y: parent.height + 6px; width: 40px; text: f; color: Tokens.text-faint; font-size: 11px; horizontal-alignment: center; }
+            Text { x: -20px; y: parent.height + 6px; width: 40px; text: f; color: Tokens.text-faint; font-size: Tokens.readable ? 17px : 11px; horizontal-alignment: center; }
         }
-        Text { x: parent.width - 30px; y: parent.height + 6px; width: 30px; text: @tr("Hz"); color: Tokens.text-faint; font-size: 11px; horizontal-alignment: right; }
+        Text { x: parent.width - 30px; y: parent.height + 6px; width: 30px; text: @tr("Hz"); color: Tokens.text-faint; font-size: Tokens.readable ? 17px : 11px; horizontal-alignment: right; }
         for l in root.lines: Path {
             width: parent.width;
             height: parent.height;
@@ -389,7 +444,7 @@ component LegendItem inherits HorizontalLayout {
     in property <string> text;
     spacing: 6px;
     VerticalLayout { alignment: center; Rectangle { width: 14px; height: 3px; border-radius: 1.5px; background: root.color; } }
-    Text { text: root.text; color: Tokens.text-dim; font-size: 13px; vertical-alignment: center; }
+    Text { text: root.text; color: Tokens.text-dim; font-size: Tokens.readable ? 17px : 13px; vertical-alignment: center; }
 }
 
 // SHAPER_CALIBRATE's result: the prototype's ShaperResult page.
@@ -433,7 +488,7 @@ export component ShaperResultScreen inherits Rectangle {
                         width: 76px;
                         border-radius: 15px;
                         background: root.axis == i ? Tokens.accent : transparent;
-                        Text { text: name; color: root.axis == i ? Tokens.accent-ink : Tokens.text-2; font-size: 17px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                        Text { text: name; color: root.axis == i ? Tokens.accent-ink : Tokens.text-2; font-size: Tokens.readable ? 20px : 17px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
                         TouchArea { clicked => { root.axis = i; } }
                     }
                 }
@@ -455,7 +510,7 @@ export component ShaperResultScreen inherits Rectangle {
                     ];
                     marks: root.cur.raw == "" ? [] : [{ at: root.cur.peak-at, color: Tokens.heat-1 }];
                 }
-                HorizontalLayout {
+                if !Tokens.readable: HorizontalLayout {
                     height: 22px;
                     padding-left: 8px;
                     spacing: 16px;
@@ -464,18 +519,24 @@ export component ShaperResultScreen inherits Rectangle {
                     LegendItem { color: Tokens.accent; text: @tr("with {}", root.chosen.name); }
                     if root.cur.peak != "": LegendItem { color: Tokens.heat-1; text: @tr("resonance {} Hz", root.cur.peak); }
                 }
+                if Tokens.readable: VerticalLayout {
+                    spacing: 4px;
+                    LegendItem { color: Tokens.text-dim; text: @tr("without shaping"); }
+                    LegendItem { color: Tokens.accent; text: @tr("with {}", root.chosen.name); }
+                    if root.cur.peak != "": LegendItem { color: Tokens.heat-1; text: @tr("resonance {} Hz", root.cur.peak); }
+                }
             }
             VerticalLayout {
-                width: 250px;
+                width: Tokens.readable ? 360px : 250px;
                 spacing: 6px;
                 HorizontalLayout {
                     padding-left: 10px;
                     padding-right: 10px;
-                    height: 18px;
-                    Text { horizontal-stretch: 1.7; text: @tr("TYPE"); color: Tokens.text-faint; font-size: 12px; font-weight: 700; }
-                    Text { horizontal-stretch: 0.9; text: @tr("HZ"); color: Tokens.text-faint; font-size: 12px; font-weight: 700; }
-                    Text { horizontal-stretch: 0.8; text: @tr("VIBR."); color: Tokens.text-faint; font-size: 12px; font-weight: 700; }
-                    Text { horizontal-stretch: 1.1; text: @tr("ACCEL."); color: Tokens.text-faint; font-size: 12px; font-weight: 700; }
+                    height: Tokens.readable ? 22px : 18px;
+                    Text { horizontal-stretch: 1.7; min-width: Tokens.readable ? 120px : 0px; max-width: Tokens.readable ? 120px : 10000px; text: @tr("TYPE"); color: Tokens.text-faint; font-size: Tokens.readable ? 17px : 12px; font-weight: 700; }
+                    Text { horizontal-stretch: 0.9; min-width: Tokens.readable ? 56px : 0px; max-width: Tokens.readable ? 56px : 10000px; text: @tr("HZ"); color: Tokens.text-faint; font-size: Tokens.readable ? 17px : 12px; font-weight: 700; }
+                    Text { horizontal-stretch: 0.8; min-width: Tokens.readable ? 62px : 0px; max-width: Tokens.readable ? 62px : 10000px; text: @tr("VIBR."); color: Tokens.text-faint; font-size: Tokens.readable ? 17px : 12px; font-weight: 700; }
+                    Text { horizontal-stretch: 1.1; min-width: Tokens.readable ? 102px : 0px; max-width: Tokens.readable ? 102px : 10000px; text: @tr("ACCEL."); color: Tokens.text-faint; font-size: Tokens.readable ? 17px : 12px; font-weight: 700; }
                 }
                 for r[i] in root.cur.rows: Rectangle {
                     height: 44px;
@@ -489,9 +550,9 @@ export component ShaperResultScreen inherits Rectangle {
                         padding-left: 10px;
                         padding-right: 10px;
                         HorizontalLayout {
-                            horizontal-stretch: 1.7;
+                            horizontal-stretch: 1.7; min-width: Tokens.readable ? 120px : 0px; max-width: Tokens.readable ? 120px : 10000px;
                             spacing: 4px;
-                            Text { text: r.name; color: i == root.pick ? Tokens.accent-hi : Tokens.text-2; font-size: 13px; font-weight: 800; vertical-alignment: center; overflow: elide; }
+                            Text { text: r.name; color: i == root.pick ? Tokens.accent-hi : Tokens.text-2; font-size: Tokens.readable ? 17px : 13px; font-weight: 800; vertical-alignment: center; overflow: elide; }
                             // Klipper's pick. Drawn: the embedded font has no ★.
                             if r.best: VerticalLayout {
                                 alignment: center;
@@ -506,9 +567,9 @@ export component ShaperResultScreen inherits Rectangle {
                             }
                             Rectangle { horizontal-stretch: 1; }
                         }
-                        Text { horizontal-stretch: 0.9; text: r.freq; color: i == root.pick ? Tokens.accent-hi : Tokens.text-2; font-size: 13px; vertical-alignment: center; }
-                        Text { horizontal-stretch: 0.8; text: r.vib; color: i == root.pick ? Tokens.accent-hi : Tokens.text-2; font-size: 13px; vertical-alignment: center; }
-                        Text { horizontal-stretch: 1.1; text: r.accel; color: i == root.pick ? Tokens.accent-hi : Tokens.text-2; font-size: 13px; vertical-alignment: center; }
+                        Text { horizontal-stretch: 0.9; min-width: Tokens.readable ? 56px : 0px; max-width: Tokens.readable ? 56px : 10000px; text: r.freq; color: i == root.pick ? Tokens.accent-hi : Tokens.text-2; font-size: Tokens.readable ? 17px : 13px; vertical-alignment: center; }
+                        Text { horizontal-stretch: 0.8; min-width: Tokens.readable ? 62px : 0px; max-width: Tokens.readable ? 62px : 10000px; text: r.vib; color: i == root.pick ? Tokens.accent-hi : Tokens.text-2; font-size: Tokens.readable ? 17px : 13px; vertical-alignment: center; }
+                        Text { horizontal-stretch: 1.1; min-width: Tokens.readable ? 102px : 0px; max-width: Tokens.readable ? 102px : 10000px; text: r.accel; color: i == root.pick ? Tokens.accent-hi : Tokens.text-2; font-size: Tokens.readable ? 17px : 13px; vertical-alignment: center; }
                     }
                     TouchArea {
                         clicked => {
@@ -586,9 +647,9 @@ export component BeltsScreen inherits Rectangle {
                         padding: 14px;
                         padding-left: 16px;
                         spacing: 2px;
-                        Text { text: @tr("Similarity"); color: Tokens.text-dim; font-size: 13px; }
+                        Text { text: @tr("Similarity"); color: Tokens.text-dim; font-size: Tokens.readable ? 17px : 13px; }
                         Text { text: root.result.similarity + "%"; color: root.result.similarity >= 90 ? Tokens.accent : Tokens.warn-text; font-size: 36px; font-weight: 800; }
-                        Text { text: @tr("good — from 90%"); color: Tokens.text-dim; font-size: 13px; }
+                        Text { text: @tr("good — from 90%"); color: Tokens.text-dim; font-size: Tokens.readable ? 17px : 13px; }
                     }
                 }
                 if root.result.shown && root.result.similarity >= 0: Rectangle {
@@ -604,7 +665,7 @@ export component BeltsScreen inherits Rectangle {
                                 ? @tr("Belt {0} is looser: its peak is lower. Tighten tensioner {0} a little and check again.", root.result.weaker)
                                 : @tr("The belts differ. Check both tensioners and measure again.");
                             color: Tokens.text;
-                            font-size: 15px;
+                            font-size: Tokens.readable ? 18px : 15px;
                             wrap: word-wrap;
                         }
                     }

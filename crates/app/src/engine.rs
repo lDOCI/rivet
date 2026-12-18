@@ -183,6 +183,12 @@ pub enum Command {
     HomeAll,
     Pause,
     Resume,
+    ResumeDecision(i32),
+    ResumeConfirmed {
+        choice: Box<crate::resume::Choice>,
+        keep: bool,
+        script: Option<String>,
+    },
     Cancel,
     /// Speed / flow factor in percent (M220 / M221).
     SetSpeed(f32),
@@ -376,6 +382,7 @@ pub async fn run(
     let mut cool_at: Option<Instant> = None;
     let mut operation = crate::operation::Gate::default();
     let mut operation_uncertain = false;
+    let mut resume_choice: Option<(u64, Box<crate::resume::Choice>, Box<Command>)> = None;
     let mut cool_shown_minutes = -1;
     // Motors still after homing: off after two minutes (see model::MotorIdle).
     let mut motors_idle = model::MotorIdle::default();
@@ -406,7 +413,7 @@ pub async fn run(
                 handle_event(ev, &client, &mut state).await;
             }
             cmd = cmds.recv() => {
-                let Some(cmd) = cmd else { break };
+                let Some(mut cmd) = cmd else { break };
                 tracing::debug!(?cmd, "command from the UI");
                 // Check the engine state before the throttled UI catches up.
                 if blocked_by_prompt(&state, &cmd) {
@@ -453,6 +460,20 @@ pub async fn run(
                     }
                     _ => {}
                 }
+                let mut continuing_resume = false;
+                if let Command::ResumeDecision(decision) = &cmd {
+                    let decision = *decision;
+                    if !(-1..=1).contains(&decision) { continue; }
+                    let Some((generation, choice, original)) = resume_choice.take() else { continue };
+                    if generation != operation.generation || operation.active != Some(crate::operation::Kind::Resume) { continue; }
+                    if decision < 0 {
+                        operation.stopped();
+                        let _ = ui.upgrade_in_event_loop(|ui| { ui.set_resume_busy(false); ui.set_operation_stage("".into()); });
+                        continue;
+                    }
+                    cmd = Command::ResumeConfirmed { choice, keep: decision == 0, script: match *original { Command::Gcode(s) => Some(s), _ => None } };
+                    continuing_resume = true;
+                }
                 if matches!(cmd, Command::CheckOperation) {
                     if operation.active.is_some() && operation_uncertain {
                         operation_uncertain = false;
@@ -466,6 +487,7 @@ pub async fn run(
                 }
                 let work = operation_for(&cmd);
                 if work == Some(crate::operation::Kind::Resume) && state.snapshot().print_state != "paused" {
+                    if operation.active == Some(crate::operation::Kind::Resume) { operation.stopped(); }
                     let _ = ui.upgrade_in_event_loop(|ui| {
                         ui.set_resume_busy(false);
                         ui.set_operation_stage("".into());
@@ -473,7 +495,7 @@ pub async fn run(
                     continue;
                 }
                 if let Some(kind) = work {
-                    if !operation.begin(kind) {
+                    if !continuing_resume && !operation.begin(kind) {
                         tracing::info!(?cmd, "waiting for the previous filament/resume operation to finish");
                         continue;
                     }
@@ -519,10 +541,26 @@ pub async fn run(
                 let generation = operation.generation;
                 let manual_motion = matches!(cmd, Command::Extrude { .. });
                 tokio::spawn(async move {
-                    let result = execute(&client, &cmd, &ui, &thumbs).await;
+                    let (result, sent) = if work == Some(crate::operation::Kind::Resume) && !matches!(cmd, Command::ResumeConfirmed { .. }) {
+                        match crate::resume::inspect(&client).await {
+                            Ok(Some(choice)) if choice.confirmation => {
+                                let _ = resync.send(Internal::ResumeChoice { generation, choice: Box::new(choice), command: Box::new(cmd) });
+                                return;
+                            }
+                            Ok(Some(choice)) => {
+                                let result = match crate::resume::prepare(&client, &choice, false).await {
+                                    Ok(()) => execute(&client, &cmd, &ui, &thumbs).await,
+                                    Err(err) => Err(err),
+                                };
+                                (result, true)
+                            }
+                            Ok(None) => (execute(&client, &cmd, &ui, &thumbs).await, true),
+                            Err(err) => (Err(err), false),
+                        }
+                    } else { (execute(&client, &cmd, &ui, &thumbs).await, true) };
                     if work.is_some() {
-                        let mut uncertain = matches!(&result, Err(moonraker::Error::Timeout | moonraker::Error::Closed));
-                        if matches!(&result, Err(moonraker::Error::Rpc { .. })) {
+                        let mut uncertain = sent && matches!(&result, Err(moonraker::Error::Timeout | moonraker::Error::Closed));
+                        if sent && matches!(&result, Err(moonraker::Error::Rpc { .. })) {
                             // An error aborts the script before its final M400,
                             // but already queued motor movement can still run.
                             uncertain = client.gcode("M400").await.is_err();
@@ -545,6 +583,18 @@ pub async fn run(
             }
             Some(internal) = resync_rx.recv() => match internal {
                 Internal::Resync => resync_status(&client, &mut state).await,
+                Internal::ResumeChoice { generation, choice, command } => {
+                    if generation != operation.generation || operation.active != Some(crate::operation::Kind::Resume) { continue; }
+                    let (saved, suggested, can_keep, keep_temperature) = (choice.saved as f32, choice.suggested as f32, choice.can_keep, choice.keep_temperature as f32);
+                    resume_choice = Some((generation, choice, command));
+                    let _ = ui.upgrade_in_event_loop(move |ui| {
+                        ui.set_resume_saved_temperature(saved);
+                        ui.set_resume_suggested_temperature(suggested);
+                        ui.set_resume_can_keep(can_keep);
+                        ui.set_resume_keep_temperature(keep_temperature);
+                        ui.set_operation_stage("temperature".into());
+                    });
+                }
                 Internal::OperationChecked { generation, stopped } => {
                     if generation != operation.generation || operation.active.is_none() {
                         continue;
@@ -633,12 +683,18 @@ pub async fn run(
                 }
                 let snap = state.snapshot();
                 if matches!(snap.klippy, Klippy::Shutdown | Klippy::Error) && operation.stopped() {
+                    resume_choice = None;
                     operation_uncertain = false;
                     let _ = ui.upgrade_in_event_loop(|ui| {
                         ui.set_extrude_busy(false);
                         ui.set_resume_busy(false);
                         ui.set_operation_stage("failed".into());
                     });
+                }
+                if resume_choice.is_some() && matches!(snap.print_state.as_str(), "printing" | "cancelled" | "complete" | "error") {
+                    resume_choice = None;
+                    operation.stopped();
+                    let _ = ui.upgrade_in_event_loop(|ui| { ui.set_resume_busy(false); ui.set_operation_stage("".into()); });
                 }
                 if operation.observe(&snap.print_state) {
                     operation_uncertain = false;
@@ -647,7 +703,7 @@ pub async fn run(
                         ui.set_operation_stage("".into());
                     });
                 }
-                if let Some(kind) = operation.active {
+                if let Some(kind) = operation.active.filter(|_| resume_choice.is_none()) {
                     let stage = if operation_uncertain { "uncertain" }
                         else if snap.extruder.target > 0.0 && snap.extruder.temperature + 2.0 < snap.extruder.target { "heating" }
                         else if kind == crate::operation::Kind::Resume { "resuming" }
@@ -967,6 +1023,11 @@ fn restart_self(why: &str) {
 
 /// Things the engine tells itself from spawned tasks.
 enum Internal {
+    ResumeChoice {
+        generation: u64,
+        choice: Box<crate::resume::Choice>,
+        command: Box<Command>,
+    },
     OperationChecked {
         generation: u64,
         stopped: bool,
@@ -2400,7 +2461,9 @@ async fn load_settings(
             .and_then(|h| u32::from_str_radix(h, 16).ok())
     };
     let (own_accent, own_base) = (own("theme_accent_rgb"), own("theme_base_rgb"));
+    let large_text = saved["large_text"].as_bool().unwrap_or(false);
     let _ = ui.upgrade_in_event_loop(move |ui| {
+        ui.set_large_text(large_text);
         crate::theme::set_own(own_accent, own_base);
         crate::theme::apply(&ui, accent, base);
     });
@@ -2801,7 +2864,7 @@ fn operation_for(cmd: &Command) -> Option<crate::operation::Kind> {
         } else {
             Kind::Load
         }),
-        Command::Resume => Some(Kind::Resume),
+        Command::Resume | Command::ResumeConfirmed { .. } => Some(Kind::Resume),
         Command::Gcode(script) => crate::operation::macro_kind(script),
         _ => None,
     }
@@ -2953,6 +3016,21 @@ async fn execute(
             .call("printer.print.pause", Value::Null)
             .await
             .map(drop),
+        Command::ResumeConfirmed {
+            choice,
+            keep,
+            script,
+        } => {
+            crate::resume::prepare(client, choice, *keep).await?;
+            if let Some(script) = script {
+                client.gcode(&format!("{script}\nM400")).await?;
+            } else {
+                client
+                    .call_timeout("printer.print.resume", Value::Null, PRINT_OPERATION_TIMEOUT)
+                    .await?;
+            }
+            confirm_resume(client).await
+        }
         Command::Resume => {
             client
                 .call_timeout("printer.print.resume", Value::Null, PRINT_OPERATION_TIMEOUT)
@@ -3024,7 +3102,7 @@ async fn execute(
             )
             .await
             .map(drop),
-        Command::ClearConsole | Command::CheckOperation => Ok(()),
+        Command::ClearConsole | Command::CheckOperation | Command::ResumeDecision(_) => Ok(()),
         Command::ListFiles { usb } => {
             list_queue(client, ui).await;
             list_files(client, ui, *usb).await

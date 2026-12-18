@@ -47,7 +47,7 @@ export component WifiJoinScreen inherits VerticalLayout {
             width: 120px;
             border-radius: 18px;
             background: Tokens.surface-1;
-            Text { text: root.show ? @tr("Hide") : @tr("Show"); color: Tokens.text-2; font-size: 15px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+            Text { text: root.show ? @tr("Hide") : @tr("Show"); color: Tokens.text-2; font-size: Tokens.readable ? 18px : 15px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
             TouchArea { clicked => { root.show = !root.show; } }
         }
         if !root.naming && root.auth == "open": Text {
@@ -58,7 +58,7 @@ export component WifiJoinScreen inherits VerticalLayout {
             vertical-alignment: center;
         }
         PrimaryButton {
-            width: 150px;
+            width: Tokens.readable ? 250px : 150px;
             min-height: 64px;
             text: root.naming ? @tr("Next") : root.busy ? @tr("Joining…") : @tr("Join");
             enabled: root.valid && !root.busy;

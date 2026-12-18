@@ -1061,6 +1061,10 @@ export component TmcForm inherits FormScreen {
 
 // Screen.dc.html
 export component ScreenForm inherits FormScreen {
+    // Крупный текст
+    in property <bool> readable-shown: true;
+    in property <string> readable-sub: @tr("larger labels and high contrast");
+    in property <bool> readable-on;
     // Яркость
     in property <bool> brightness-shown: true;
     in property <float> brightness-value: 10;
@@ -1102,6 +1106,7 @@ export component ScreenForm inherits FormScreen {
     }
     bars: [{ key: "brightness", title: @tr("Brightness"), value: root.brightness-value, source: root.brightness-source, min: 10, max: 100, step: 5, big-step: 9, unit: "%", off-at-zero: false, shown: root.brightness-shown }];
     rows: [
+        { kind: "toggle", key: "readable", title: @tr("Large text"), sub: root.readable-sub, shown: root.readable-shown, on: root.readable-on },
         { kind: "seg", key: "sleep", title: @tr("Sleep after, min"), sub: root.sleep-sub, shown: root.sleep-shown, opts: ["1", "5", "10", "30", "∞"], sel: root.sleep-sel },
         { kind: "toggle", key: "awake", title: @tr("Stay on while printing"), sub: root.awake-sub, shown: root.awake-shown, on: root.awake-on },
         { kind: "seg", key: "rotate", title: @tr("Rotation"), sub: root.rotate-sub, shown: root.rotate-shown, opts: ["0°", "90°", "180°", "270°"], sel: root.rotate-sel },

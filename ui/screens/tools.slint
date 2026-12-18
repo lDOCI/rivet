@@ -79,7 +79,7 @@ export component ConsoleScreen inherits VerticalLayout {
     if !root.keyboard-open: Header {
         title: @tr("Console");
         back-clicked => { root.back(); }
-        SecondaryButton { width: 120px; text: @tr("Clear"); font-size: 15px; clicked => { root.clear(); } }
+        SecondaryButton { width: 120px; text: @tr("Clear"); font-size: Tokens.readable ? 18px : 15px; clicked => { root.clear(); } }
     }
     log := ScrollList {
         vertical-stretch: 1;
@@ -87,7 +87,7 @@ export component ConsoleScreen inherits VerticalLayout {
         for line in root.lines: Text {
             text: line.text;
             wrap: word-wrap;
-            font-size: 15px;
+            font-size: Tokens.readable ? 18px : 15px;
             color: line.kind == 0 ? Tokens.accent-hi : line.kind == 2 ? Tokens.warn-text : line.kind == 3 ? Tokens.danger : Tokens.text-2;
         }
     }
@@ -96,7 +96,7 @@ export component ConsoleScreen inherits VerticalLayout {
         spacing: 8px;
         for cmd in ["G28", "M105", "QUERY_ENDSTOPS", "STATUS", "M114"]: SecondaryButton {
             text: cmd;
-            font-size: 15px;
+            font-size: Tokens.readable ? 18px : 15px;
             min-width: 0;
             clicked => { root.run(cmd); }
         }
@@ -120,7 +120,7 @@ export component ConsoleScreen inherits VerticalLayout {
                     horizontal-stretch: 0;
                     text: root.text != "" ? root.text : root.keyboard-open ? "" : @tr("G-code or macro");
                     color: root.text != "" ? Tokens.text : Tokens.text-faint;
-                    font-size: 17px;
+                    font-size: Tokens.readable ? 20px : 17px;
                     vertical-alignment: center;
                     overflow: elide;
                 }

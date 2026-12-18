@@ -32,7 +32,7 @@ component HeaterRow inherits Rectangle {
             Text {
                 text: root.target > 0 ? round(root.current) + "° / " + round(root.target) + "°" : @tr("not heating");
                 color: root.target > 0 ? Tokens.text-2 : Tokens.text-dim;
-                font-size: root.target > 0 ? 17px : Tokens.caption;
+                font-size: root.target > 0 ? (Tokens.readable ? 20px : 17px) : Tokens.caption;
             }
         }
     }
@@ -102,7 +102,7 @@ export component HomeScreen inherits VerticalLayout {
                         horizontal-stretch: 1;
                         alignment: center;
                         spacing: 4px;
-                        Text { text: root.last-name; color: Tokens.text; font-size: 19px; font-weight: 700; letter-spacing: -0.19px; overflow: elide; }
+                        Text { text: root.last-name; color: Tokens.text; font-size: Tokens.readable ? 23px : 19px; font-weight: 700; letter-spacing: -0.19px; overflow: elide; }
                         Text {
                             text: (root.last-days-ago < 0 ? "" : Format.age(root.last-days-ago) + " · ")
                                 + (root.last-completed ? "" : @tr("stopped") + " · ")
@@ -151,7 +151,7 @@ export component HomeScreen inherits VerticalLayout {
                 Text {
                     text: @tr("Send a model from your slicer or pick a file below. Your last print will show up here.");
                     color: Tokens.text-dim;
-                    font-size: 17px;
+                    font-size: Tokens.readable ? 20px : 17px;
                     wrap: word-wrap;
                 }
             }
@@ -205,7 +205,7 @@ export component HomeScreen inherits VerticalLayout {
                     horizontal-stretch: 1;
                     alignment: center;
                     spacing: 2px;
-                    Text { text: @tr("Files"); color: Tokens.text; font-size: 19px; font-weight: 700; }
+                    Text { text: @tr("Files"); color: Tokens.text; font-size: Tokens.readable ? 23px : 19px; font-weight: 700; }
                     if root.files-local >= 0: Text {
                         text: root.files-usb > 0 ? @tr("{} on the printer · {} on USB", root.files-local, root.files-usb) : @tr("{} on the printer", root.files-local);
                         color: Tokens.text-dim;

@@ -65,6 +65,7 @@ const ALL: &[&str] = &[
     "estop",
     "runout",
     "prompt",
+    "prompt-long-labels",
     "exclude",
     "messages",
     "heat-presets",
@@ -73,6 +74,7 @@ const ALL: &[&str] = &[
     "filament-unloading",
     "filament-finished",
     "resume-heating",
+    "resume-temperature",
     "filament-purge",
     "filament-own",
     "extruder-own",
@@ -144,6 +146,8 @@ fn main() -> anyhow::Result<()> {
         .map_err(|e| anyhow::anyhow!("set platform: {e}"))?;
 
     let ui = AppWindow::new()?;
+    ui.set_large_text(std::env::var_os("RIVET_LARGE_TEXT").is_some());
+    ui.set_backlight_available(true);
     // `RIVET_LANG=ru` renders the Russian interface to check string lengths.
     rivet::apply_language(&std::env::var("RIVET_LANG").unwrap_or_default());
     ui.set_russian(std::env::var("RIVET_LANG").is_ok_and(|l| l == "ru"));
@@ -203,6 +207,12 @@ fn main() -> anyhow::Result<()> {
 /// Put the window into the state a snapshot name stands for. The overlay ones
 /// sit on top of a real screen.
 fn show(ui: &AppWindow, name: &str) {
+    if matches!(name, "pid-both" | "pid-running") {
+        show(ui, "pid");
+        ui.set_pid_heater(2);
+        ui.set_calib_busy(name == "pid-running");
+        return;
+    }
     // Review states use the real screens with representative live values.
     let base = match name {
         "home-heating" => Some("home"),
@@ -650,7 +660,8 @@ fn show(ui: &AppWindow, name: &str) {
             ui.set_has_retraction(true);
             ui.set_retract_length(0.8);
         }
-        "filament-heating" | "filament-unloading" | "filament-finished" | "resume-heating" => {
+        "filament-heating" | "filament-unloading" | "filament-finished" | "resume-heating"
+        | "resume-temperature" => {
             print("paused", 0.42);
             ui.set_extruder_temp(if name == "filament-heating" || name == "resume-heating" {
                 190.0
@@ -658,7 +669,7 @@ fn show(ui: &AppWindow, name: &str) {
                 250.0
             });
             ui.set_extruder_target(250.0);
-            let resume = name == "resume-heating";
+            let resume = name.starts_with("resume-");
             let done = name == "filament-finished";
             ui.set_operation_kind(if resume { "resume" } else { "unload" }.into());
             ui.set_operation_stage(
@@ -673,6 +684,15 @@ fn show(ui: &AppWindow, name: &str) {
             );
             ui.set_extrude_busy(!resume && !done);
             ui.set_resume_busy(resume);
+            if name == "resume-temperature" {
+                ui.set_extruder_temp(120.0);
+                ui.set_extruder_target(120.0);
+                ui.set_resume_saved_temperature(120.0);
+                ui.set_resume_suggested_temperature(250.0);
+                ui.set_resume_can_keep(true);
+                ui.set_resume_keep_temperature(120.0);
+                ui.set_operation_stage("temperature".into());
+            }
         }
         "heating" | "heating-bed" => {
             ui.set_screen("heating".into());
@@ -1082,7 +1102,7 @@ fn show(ui: &AppWindow, name: &str) {
             ];
             ui.set_plate_objects(slint::ModelRc::new(slint::VecModel::from(objects)));
         }
-        "prompt" => {
+        "prompt" | "prompt-long-labels" => {
             ui.set_prompt_title("Смена филамента".into());
             ui.set_prompt_text("Вставьте новый пруток и нажмите «Загрузить». Когда пойдёт чистый цвет — «Продолжить».".into());
             let b = |label: &str, style: &str| rivet::PromptButton {
@@ -1091,9 +1111,42 @@ fn show(ui: &AppWindow, name: &str) {
                 style: style.into(),
             };
             let buttons = vec![
-                b("Выгрузить", ""),
-                b("Загрузить", ""),
-                b("Продолжить", "primary"),
+                b(
+                    if name == "prompt-long-labels" {
+                        "Продолжить при 250°"
+                    } else {
+                        "Выгрузить"
+                    },
+                    if name == "prompt-long-labels" {
+                        "primary"
+                    } else {
+                        ""
+                    },
+                ),
+                b(
+                    if name == "prompt-long-labels" {
+                        "Оставить 120°"
+                    } else {
+                        "Загрузить"
+                    },
+                    if name == "prompt-long-labels" {
+                        "warning"
+                    } else {
+                        ""
+                    },
+                ),
+                b(
+                    if name == "prompt-long-labels" {
+                        "Отмена"
+                    } else {
+                        "Продолжить"
+                    },
+                    if name == "prompt-long-labels" {
+                        ""
+                    } else {
+                        "primary"
+                    },
+                ),
             ];
             ui.set_prompt_buttons(slint::ModelRc::new(slint::VecModel::from(buttons)));
             ui.set_prompt_shown(true);

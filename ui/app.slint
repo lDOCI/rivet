@@ -179,6 +179,11 @@ export component AppWindow inherits Window {
     in property <string> operation-kind;
     in-out property <string> operation-stage;
     callback check-operation;
+    in property <float> resume-saved-temperature;
+    in property <float> resume-suggested-temperature;
+    in property <bool> resume-can-keep;
+    in property <float> resume-keep-temperature;
+    callback resume-temperature(int);
     pure callback material-temp(string) -> int;
     // A cold nozzle heats to the loaded material's preset, else the first preset;
     // a nozzle already heating keeps its target.
@@ -551,6 +556,7 @@ export component AppWindow inherits Window {
     // Rivet's settings (saved in Moonraker's database by setting-changed).
     in-out property <int> set-sleep: 2;
     in-out property <bool> set-awake: true;
+    in-out property <bool> large-text <=> Tokens.readable;
     in-out property <bool> set-lock-print;
     in-out property <string> set-pin;
     property <int> pin-digits: root.set-pin.character-count;
@@ -1129,6 +1135,7 @@ export component AppWindow inherits Window {
             check => { root.calibrate("G28\nTEST_RESONANCES AXIS=1,1 OUTPUT=resonances NAME=belt_a\nTEST_RESONANCES AXIS=1,-1 OUTPUT=resonances NAME=belt_b"); }
         }
         if root.ready && root.screen == "pid": PidForm {
+            pinned-key: Tokens.readable ? "run" : "";
             heater-sel: root.pid-heater;
             temp-num: root.pid-temp;
             bed-temp-num: root.pid-bed-temp;
@@ -1291,6 +1298,7 @@ export component AppWindow inherits Window {
             }
             sleep-sel: root.set-sleep;
             awake-on: root.set-awake;
+            readable-on: root.large-text;
             back => { root.screen = "settings"; }
             theme-value: root.theme-accents.length > 0 ? root.theme-accents[root.theme-accent].name + " · " + root.theme-bases[root.theme-base].name : "";
             init => { root.theme-open(); }
@@ -1301,7 +1309,7 @@ export component AppWindow inherits Window {
                 if (key == "theme") { root.theme-open(); root.screen = "set-theme"; }
             }
             picked(key, i) => { if (key == "sleep") { root.set-sleep = i; root.setting-changed("screen_sleep_min", ["1", "5", "10", "30", "0"][i]); } }
-            toggled(key, on) => { if (key == "awake") { root.set-awake = on; root.setting-changed("awake_print", on ? "1" : "0"); } }
+            toggled(key, on) => { if (key == "readable") { root.large-text = on; root.theme-pick(root.theme-accent, root.theme-base); root.setting-changed("large_text", on ? "1" : "0"); } if (key == "awake") { root.set-awake = on; root.setting-changed("awake_print", on ? "1" : "0"); } }
         }
         if root.ready && root.screen == "set-theme": ThemeScreen {
             accents: root.theme-accents;
@@ -1779,10 +1787,14 @@ export component AppWindow inherits Window {
     }
     if root.operation-stage != "" && root.ready: PromptDialog {
         heading: root.operation-kind == "resume" ? @tr("Print") : @tr("Filament");
-        title: root.operation-kind == "resume" ? @tr("Resuming print")
+        title: root.operation-stage == "temperature" ? @tr("Check resume temperature")
+            : root.operation-kind == "resume" ? @tr("Resuming print")
             : root.operation-kind == "unload" ? @tr("Unloading filament")
             : root.operation-kind == "purge" ? @tr("Purging filament") : @tr("Loading filament");
-        text: (root.operation-stage == "done" ? @tr("Finished. The filament motor has stopped.")
+        text: (root.operation-stage == "temperature" ? (round(root.resume-saved-temperature) != round(root.resume-suggested-temperature)
+                ? @tr("The pause saved {}°, but the printing temperature is {}°. Choose the temperature before resuming.", round(root.resume-saved-temperature), round(root.resume-suggested-temperature))
+                : @tr("Confirm the printing temperature before resuming: {}°.", round(root.resume-suggested-temperature)))
+            : root.operation-stage == "done" ? @tr("Finished. The filament motor has stopped.")
             : root.operation-stage == "checked" ? @tr("The printer has finished processing commands. Check the filament before continuing.")
             : root.operation-stage == "failed" ? @tr("The operation failed. See the printer error.")
             : root.operation-stage == "uncertain" ? @tr("The printer has not confirmed completion. Do not start another filament operation.")
@@ -1791,14 +1803,27 @@ export component AppWindow inherits Window {
             : root.operation-kind == "resume" ? @tr("Waiting for the printer to resume…")
             : @tr("Filament operation in progress. Wait for the motor to stop."))
             + "\n\n" + @tr("Nozzle: {}° / {}°", round(root.extruder-temp), round(root.extruder-target));
-        closable: !root.extrude-busy && !root.resume-busy;
-        buttons: root.operation-stage == "uncertain" ? [{ label: @tr("Check completion"), gcode: "check", style: "primary" }]
+        closable: root.operation-stage == "temperature" || (!root.extrude-busy && !root.resume-busy);
+        buttons: root.operation-stage == "temperature" ? (root.resume-can-keep && round(root.resume-keep-temperature) != round(root.resume-suggested-temperature)
+                ? [{ label: @tr("Resume at {}°", round(root.resume-suggested-temperature)), gcode: "temperature-suggested", style: "primary" },
+                   { label: @tr("Keep {}°", round(root.resume-keep-temperature)), gcode: "temperature-saved", style: "warning" },
+                   { label: @tr("Cancel"), gcode: "temperature-cancel", style: "secondary" }]
+                : [{ label: @tr("Resume at {}°", round(root.resume-suggested-temperature)), gcode: "temperature-suggested", style: "primary" },
+                   { label: @tr("Cancel"), gcode: "temperature-cancel", style: "secondary" }])
+            : root.operation-stage == "uncertain" ? [{ label: @tr("Check completion"), gcode: "check", style: "primary" }]
             : root.extrude-busy || root.resume-busy ? [] : [{ label: @tr("Done"), gcode: "", style: "primary" }];
         hold-stop: root.set-hold-stop;
         emergency-stop => { root.emergency-stop(); }
-        closed => { root.operation-stage = ""; }
+        closed => {
+            if (root.operation-stage == "temperature") { root.operation-stage = "preparing"; root.resume-temperature(-1); }
+            else { root.operation-stage = ""; }
+        }
         pressed(gcode) => {
-            if (gcode == "check") { root.operation-stage = "preparing"; root.check-operation(); }
+            if (root.operation-stage == "temperature") {
+                root.operation-stage = "preparing";
+                root.resume-temperature(gcode == "temperature-suggested" ? 1 : gcode == "temperature-saved" ? 0 : -1);
+            }
+            else if (gcode == "check") { root.operation-stage = "preparing"; root.check-operation(); }
             else { root.operation-stage = ""; }
         }
     }

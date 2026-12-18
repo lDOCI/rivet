@@ -2,6 +2,57 @@
 
 Each release's section is also its description on GitHub. [Русский — ниже в каждом разделе.]
 
+## v0.1.21-alpha
+
+- Add an optional, saved Large text setting under Screen: larger labels,
+  stronger text contrast, wider navigation and roomier settings rows. Print
+  actions use two rows in this mode. Files use two columns, bed-mesh actions stay
+  visible beside the fixed map without the redundant explanatory paragraph,
+  and motion actions stack vertically. Wi-Fi connection labels have room
+  inside their buttons. The normal layout stays available. In large-text mode, widen the shaper results table
+  and keep the PID Start action outside the scrolling settings. Compare 24
+  normal-mode snapshots with v0.1.20: all are byte-for-byte identical.
+- Keep long dialog button labels inside their buttons, with two-line wrapping.
+
+- Check the firmware's saved resume temperature against the active G-code up to
+  the paused byte position. Stream the file with bounded memory, so the check
+  also works after a printer/Rivet restart and does not use a stale last-job
+  profile. A normal matching pause resumes without an extra dialog.
+- When temperatures differ (for example a replayed M25 saving 120°C in a 250°C
+  print), show the temperatures before sending RESUME. After confirmation,
+  update only the temperature fields in the actual RESUME state, preserve its
+  other values, and wait for the selected temperature before resuming.
+  A valid current temperature can be kept explicitly for a material change.
+- Recheck the paused file, position and saved state before applying a choice;
+  cancel leaves the print paused. Include Z-Mod's interactive resume button in
+  the same protection. Shared handling covers the standard resume dictionaries
+  of Z-Mod and Klipper Mod; firmware configuration is not rewritten.
+- Add temperature-recovery, streaming-parser and UI regression coverage.
+  Physical-printer verification remains pending.
+
+**Русский.** В настройках экрана добавлен сохраняемый режим «Крупный текст»:
+увеличенные подписи, высокий контраст, более широкое меню и увеличенные строки.
+Кнопки печати в этом режиме расположены в два ряда, файлы — в две колонки.
+На карте стола скрыто повторяющееся пояснение, её кнопки всегда видны.
+Кнопки дополнительных действий перемещения стоят друг под другом.
+Кнопка подключения Wi-Fi расширена, чтобы подпись помещалась целиком. Обычный режим доступен
+как раньше. Таблица результатов шейперов расширена, а кнопка запуска PID
+закреплена вне прокручиваемых параметров. Длинные надписи кнопок диалогов
+переносятся внутри кнопок. 24 проверенных снимка обычного режима побайтово
+совпадают с v0.1.20.
+
+Перед продолжением сравниваются сохранённая температура и команды
+активного G-code до места паузы. Проверка работает и после перезапуска, файл
+читается частями. Если повторно исполненная пауза сохранила 120°C вместо 250°C,
+экран покажет расхождение до отправки RESUME. После выбора обновляются только
+температурные поля сохранённой паузы, остальные данные сохраняются. Продолжение
+ждёт нагрева до выбранной температуры. Текущую допустимую температуру можно
+оставить явно при смене материала. Обычная пауза с совпадающими температурами
+не требует дополнительного выбора. Перед применением проверяется, что файл,
+позиция и пауза не изменились; отмена оставляет принтер на паузе. Учтена кнопка
+продолжения в диалоге Z-Mod. Поддержаны стандартные макросы Z-Mod и Klipper Mod,
+конфигурация прошивки не перезаписывается. Проверка на физическом принтере предстоит.
+
 ## v0.1.20-alpha
 
 - Show a filament operation dialog with preparation/heating, current and target
