@@ -244,6 +244,10 @@ fn show(ui: &AppWindow, name: &str) {
     ui.set_shaper_seconds_left(-1);
     ui.set_shaper_progress_axis("".into());
     ui.set_prompt_shown(false);
+    ui.set_operation_stage("".into());
+    ui.set_operation_kind("".into());
+    ui.set_extrude_busy(false);
+    ui.set_resume_busy(false);
     ui.set_locked(false);
     ui.set_filament_out(false);
     ui.set_resume_needs_filament(false);
