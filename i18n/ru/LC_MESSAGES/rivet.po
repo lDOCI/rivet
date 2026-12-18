@@ -2454,3 +2454,42 @@ msgstr "Завершение замера…"
 
 msgid "Estimated time for this axis · don't touch the printer"
 msgstr "Оценка времени для этой оси · не трогайте принтер"
+
+msgid "Resuming print"
+msgstr "Возобновление печати"
+
+msgid "Unloading filament"
+msgstr "Выгрузка филамента"
+
+msgid "Purging filament"
+msgstr "Прогонка филамента"
+
+msgid "Loading filament"
+msgstr "Загрузка филамента"
+
+msgid "Finished. The filament motor has stopped."
+msgstr "Готово. Мотор подачи филамента остановлен."
+
+msgid "The operation failed. See the printer error."
+msgstr "Операция завершилась ошибкой. Проверьте сообщение принтера."
+
+msgid "The printer has not confirmed completion. Do not start another filament operation."
+msgstr "Принтер не подтвердил завершение. Не запускайте другую операцию с филаментом."
+
+msgid "Heating the nozzle…"
+msgstr "Нагрев сопла…"
+
+msgid "Waiting for the printer to resume…"
+msgstr "Ожидание возобновления печати…"
+
+msgid "Filament operation in progress. Wait for the motor to stop."
+msgstr "Идёт подача или выгрузка филамента. Дождитесь остановки мотора."
+
+msgid "Nozzle: {}° / {}°"
+msgstr "Сопло: {}° / {}°"
+
+msgid "Check completion"
+msgstr "Проверить завершение"
+
+msgid "The printer has finished processing commands. Check the filament before continuing."
+msgstr "Принтер завершил обработку команд. Проверьте филамент перед продолжением."

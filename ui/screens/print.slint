@@ -38,6 +38,7 @@ export component PrintingScreen inherits Rectangle {
     in property <bool> has-thumb;
     in property <float> progress;
     in property <bool> paused;
+    in property <bool> operation-busy;
     in property <int> remaining-minutes: -1;
     in property <int> elapsed-minutes;
     in property <int> layer: -1;
@@ -198,7 +199,7 @@ export component PrintingScreen inherits Rectangle {
                 spacing: 8px;
                 height: 84px;
                 if !root.paused: ActionTile { preferred-width: 0px; min-width: 0px; horizontal-stretch: 1; icon: "M10 4.5v15 M16 4.5v15"; text: @tr("Pause"); clicked => { root.pause(); } }
-                if root.paused: ActionTile { preferred-width: 0px; min-width: 0px; horizontal-stretch: 1; icon: "M7.5 4.8v14.4a1 1 0 0 0 1.5.86l11.6-7.2a1 1 0 0 0 0-1.72L9 3.94a1 1 0 0 0-1.5.86z"; filled: true; text: @tr("Resume"); clicked => { root.resume(); } }
+                if root.paused: ActionTile { preferred-width: 0px; min-width: 0px; horizontal-stretch: 1; enabled: !root.operation-busy; icon: "M7.5 4.8v14.4a1 1 0 0 0 1.5.86l11.6-7.2a1 1 0 0 0 0-1.72L9 3.94a1 1 0 0 0-1.5.86z"; filled: true; text: @tr("Resume"); clicked => { root.resume(); } }
                 ActionTile { preferred-width: 0px; min-width: 0px; horizontal-stretch: 1; icon: Icons.control; text: @tr("Tune"); clicked => { root.tune(); } }
                 if root.has-more: ActionTile { preferred-width: 0px; min-width: 0px; horizontal-stretch: 1; icon: Icons.more; filled: true; text: @tr("More"); clicked => { root.more(); } }
                 ActionTile { preferred-width: 0px; min-width: 0px; horizontal-stretch: 1; icon: "M5 5h14v14H5z"; filled: true; danger: true; text: @tr("Stop print"); clicked => { root.cancel(); } }

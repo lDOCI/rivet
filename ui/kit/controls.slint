@@ -168,6 +168,7 @@ export component DangerButton inherits Rectangle {
 
 // Icon over a label, 84 px tall: the actions row of the print screen.
 export component ActionTile inherits Rectangle {
+    in property <bool> enabled: true;
     in property <string> icon;
     in property <string> text;
     in property <bool> filled;
@@ -178,7 +179,8 @@ export component ActionTile inherits Rectangle {
     background: root.danger ? (ta.pressed ? #fb4b5e40 : Tokens.danger-soft) : (ta.pressed ? Tokens.surface-3 : Tokens.surface-2);
     accessible-role: button;
     accessible-label: root.text;
-    accessible-action-default => { root.clicked(); }
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+    opacity: root.enabled ? 1 : 0.45;
     // Icon and label centred together, 6 px apart. The print screen sizes its tiles
     // to their Russian labels («Продолжить», «Подстройка»), so they stay inside.
     property <length> label-h: 19px;
@@ -203,7 +205,7 @@ export component ActionTile inherits Rectangle {
         horizontal-alignment: center;
         vertical-alignment: center;
     }
-    ta := TouchArea { clicked => { root.clicked(); } }
+    ta := TouchArea { clicked => { if (root.enabled) { root.clicked(); } } }
 }
 
 // Square icon button in a header (select, filter, more).

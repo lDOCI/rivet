@@ -175,6 +175,10 @@ export component AppWindow inherits Window {
     callback extrude(float, float, float);
     // Heating or manual motor motion is under way, through physical completion.
     in property <bool> extrude-busy;
+    in property <bool> resume-busy;
+    in property <string> operation-kind;
+    in-out property <string> operation-stage;
+    callback check-operation;
     pure callback material-temp(string) -> int;
     // A cold nozzle heats to the loaded material's preset, else the first preset;
     // a nozzle already heating keeps its target.
@@ -857,8 +861,8 @@ export component AppWindow inherits Window {
                 }
                 if (key == "spools") { root.list-spools(); root.screen = "spools"; }
                 if (key == "retraction") { root.screen = "retraction"; }
-                if (key == "load") { root.filament-step = 1; root.screen = "filament"; }
-                if (key == "unload") { root.run-gcode("UNLOAD_FILAMENT"); }
+                if (key == "load" && !root.extrude-busy && !root.resume-busy) { root.filament-step = 1; root.screen = "filament"; }
+                if (key == "unload" && !root.extrude-busy && !root.resume-busy) { root.run-gcode("UNLOAD_FILAMENT"); }
                 if (key == "dryer") { root.screen = "dryer"; }
             }
         }
@@ -1562,7 +1566,7 @@ export component AppWindow inherits Window {
         }
 
         if root.ready && root.screen == "home" && root.busy && root.runout: RunoutScreen {
-            busy: root.extrude-busy;
+            busy: root.extrude-busy || root.resume-busy;
             layer: root.layer;
             total-layers: root.total-layers;
             progress: root.progress;
@@ -1576,6 +1580,7 @@ export component AppWindow inherits Window {
             resume => { root.resume-print(); }
         }
         if root.ready && root.screen == "home" && root.busy && !root.runout: PrintingScreen {
+            operation-busy: root.extrude-busy || root.resume-busy;
             filename: root.filename;
             thumb: root.print-thumb;
             has-thumb: root.has-print-thumb;
@@ -1771,6 +1776,31 @@ export component AppWindow inherits Window {
         pressed(gcode) => { root.run-gcode(gcode); }
         // Closing without an answer ends the prompt for every screen, as Mainsail does.
         closed => { root.run-gcode("RESPOND TYPE=command MSG=action:prompt_end"); }
+    }
+    if root.operation-stage != "" && root.ready: PromptDialog {
+        heading: root.operation-kind == "resume" ? @tr("Print") : @tr("Filament");
+        title: root.operation-kind == "resume" ? @tr("Resuming print")
+            : root.operation-kind == "unload" ? @tr("Unloading filament")
+            : root.operation-kind == "purge" ? @tr("Purging filament") : @tr("Loading filament");
+        text: (root.operation-stage == "done" ? @tr("Finished. The filament motor has stopped.")
+            : root.operation-stage == "checked" ? @tr("The printer has finished processing commands. Check the filament before continuing.")
+            : root.operation-stage == "failed" ? @tr("The operation failed. See the printer error.")
+            : root.operation-stage == "uncertain" ? @tr("The printer has not confirmed completion. Do not start another filament operation.")
+            : root.operation-stage == "heating" ? @tr("Heating the nozzle…")
+            : root.operation-stage == "preparing" ? @tr("Preparing…")
+            : root.operation-kind == "resume" ? @tr("Waiting for the printer to resume…")
+            : @tr("Filament operation in progress. Wait for the motor to stop."))
+            + "\n\n" + @tr("Nozzle: {}° / {}°", round(root.extruder-temp), round(root.extruder-target));
+        closable: !root.extrude-busy && !root.resume-busy;
+        buttons: root.operation-stage == "uncertain" ? [{ label: @tr("Check completion"), gcode: "check", style: "primary" }]
+            : root.extrude-busy || root.resume-busy ? [] : [{ label: @tr("Done"), gcode: "", style: "primary" }];
+        hold-stop: root.set-hold-stop;
+        emergency-stop => { root.emergency-stop(); }
+        closed => { root.operation-stage = ""; }
+        pressed(gcode) => {
+            if (gcode == "check") { root.operation-stage = "preparing"; root.check-operation(); }
+            else { root.operation-stage = ""; }
+        }
     }
     if root.overlay == "cancel-print": StopDialog {
         title: @tr("Stop the print?");

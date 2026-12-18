@@ -69,6 +69,10 @@ const ALL: &[&str] = &[
     "messages",
     "heat-presets",
     "filament",
+    "filament-heating",
+    "filament-unloading",
+    "filament-finished",
+    "resume-heating",
     "filament-purge",
     "filament-own",
     "extruder-own",
@@ -641,6 +645,30 @@ fn show(ui: &AppWindow, name: &str) {
             ui.set_active_spool("PETG · синий · 640 г".into());
             ui.set_has_retraction(true);
             ui.set_retract_length(0.8);
+        }
+        "filament-heating" | "filament-unloading" | "filament-finished" | "resume-heating" => {
+            print("paused", 0.42);
+            ui.set_extruder_temp(if name == "filament-heating" || name == "resume-heating" {
+                190.0
+            } else {
+                250.0
+            });
+            ui.set_extruder_target(250.0);
+            let resume = name == "resume-heating";
+            let done = name == "filament-finished";
+            ui.set_operation_kind(if resume { "resume" } else { "unload" }.into());
+            ui.set_operation_stage(
+                if done {
+                    "done"
+                } else if name == "filament-unloading" {
+                    "moving"
+                } else {
+                    "heating"
+                }
+                .into(),
+            );
+            ui.set_extrude_busy(!resume && !done);
+            ui.set_resume_busy(resume);
         }
         "heating" | "heating-bed" => {
             ui.set_screen("heating".into());
