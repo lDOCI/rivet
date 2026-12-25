@@ -2874,19 +2874,18 @@ async fn list_spools(client: &Client, ui: &slint::Weak<AppWindow>) -> Result<(),
             json!({ "request_method": "GET", "path": "/v1/spool", "use_v2_response": true }),
         )
         .await?;
-    let active_color = spools["response"]
+    let active_appearance = spools["response"]
         .as_array()
         .and_then(|a| a.iter().find(|s| s["id"].as_i64() == Some(active)))
-        .and_then(|s| s["filament"]["color_hex"].as_str())
-        .unwrap_or_default()
-        .to_owned();
+        .map(|s| crate::spool_color::Appearance::from_filament(&s["filament"]))
+        .unwrap_or_default();
     let active_material = spools["response"]
         .as_array()
         .and_then(|a| a.iter().find(|s| s["id"].as_i64() == Some(active)))
         .and_then(|s| s["filament"]["material"].as_str())
         .unwrap_or_default()
         .to_owned();
-    let items: Vec<(i64, String, String, f64)> = spools["response"]
+    let items: Vec<_> = spools["response"]
         .as_array()
         .map(|a| {
             a.iter()
@@ -2900,7 +2899,13 @@ async fn list_spools(client: &Client, ui: &slint::Weak<AppWindow>) -> Result<(),
                         .join(" · ");
                     let vendor = f["vendor"]["name"].as_str().unwrap_or_default().to_owned();
                     let grams = s["remaining_weight"].as_f64().unwrap_or(0.0);
-                    (s["id"].as_i64().unwrap_or(0), title, vendor, grams)
+                    (
+                        s["id"].as_i64().unwrap_or(0),
+                        title,
+                        vendor,
+                        grams,
+                        crate::spool_color::Appearance::from_filament(f),
+                    )
                 })
                 .collect()
         })
@@ -2921,7 +2926,7 @@ async fn list_spools(client: &Client, ui: &slint::Weak<AppWindow>) -> Result<(),
         let mut active_name = String::new();
         let mut rows: Vec<crate::FormRow> = items
             .into_iter()
-            .map(|(id, title, vendor, left)| {
+            .map(|(id, title, vendor, left, appearance)| {
                 let sub = [vendor, grams(left), format!("#{id}")]
                     .into_iter()
                     .filter(|p| !p.is_empty())
@@ -2941,6 +2946,8 @@ async fn list_spools(client: &Client, ui: &slint::Weak<AppWindow>) -> Result<(),
                         "".into()
                     },
                     shown: true,
+                    has_swatch: appearance.has_color(),
+                    swatch: appearance.swatch(),
                     ..Default::default()
                 }
             })
@@ -2966,7 +2973,9 @@ async fn list_spools(client: &Client, ui: &slint::Weak<AppWindow>) -> Result<(),
         ui.set_active_spool(active_name.into());
         ui.set_has_active_spool(active > 0);
         ui.set_spool_material(active_material.into());
-        ui.set_spool_color(hex_color(&active_color));
+        ui.set_spool_color(active_appearance.primary());
+        ui.set_spool_swatch(active_appearance.swatch());
+        ui.set_has_spool_swatch(active_appearance.has_color());
     });
     Ok(())
 }

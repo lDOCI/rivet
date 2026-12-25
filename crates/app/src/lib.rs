@@ -16,6 +16,7 @@ pub mod prompts;
 pub mod resonance;
 pub mod resume;
 pub mod sound;
+pub mod spool_color;
 pub mod sweep_progress;
 pub mod theme;
 pub mod thumbs;

@@ -1,0 +1,27 @@
+import { Tokens } from "tokens.slint";
+
+// The bitmap includes its circular alpha mask; the printer's software renderer
+// cannot clip a gradient with a rounded Rectangle.
+export component ColorSwatch inherits Rectangle {
+    in property <color> fallback-color;
+    in property <image> swatch;
+    in property <bool> has-image;
+    in property <length> edge: 3px;
+    width: 44px;
+    height: 44px;
+    border-radius: 22px;
+    background: root.has-image ? transparent : root.fallback-color;
+    border-width: root.has-image ? 0px : root.edge;
+    border-color: Tokens.text.with-alpha(0.12);
+    if root.has-image: Image {
+        width: parent.width;
+        height: parent.height;
+        source: root.swatch;
+    }
+    if root.has-image: Rectangle {
+        border-radius: 22px;
+        background: transparent;
+        border-width: root.edge;
+        border-color: Tokens.text.with-alpha(0.12);
+    }
+}

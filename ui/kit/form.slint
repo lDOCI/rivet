@@ -26,6 +26,8 @@ export struct FormRow {
     sel: int,
     // link: icon path
     icon: string,
+    has-swatch: bool,
+    swatch: image,
     // stepper: one step; fine: big and small steps, labels, and the starting value.
     big: float,
     small: float,
@@ -76,6 +78,8 @@ component FormItem inherits VerticalLayout {
         sub: root.r.sub;
         value: root.r.value;
         icon: root.r.icon;
+        has-swatch: root.r.has-swatch;
+        swatch: root.r.swatch;
         clicked => { root.activate(root.r.key); }
     }
     if (root.r.shown && !root.hidden) && root.r.kind == "info": InfoRow {

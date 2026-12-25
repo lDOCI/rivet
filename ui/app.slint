@@ -320,6 +320,8 @@ export component AppWindow inherits Window {
     in-out property <bool> files-loaded;
     in property <string> spool-material;
     in property <color> spool-color;
+    in property <image> spool-swatch;
+    in property <bool> has-spool-swatch;
     in property <string> loaded-material;
     // When the filament wizard last set it (unix seconds; 0 never).
     in-out property <int> loaded-at;
@@ -1729,6 +1731,8 @@ export component AppWindow inherits Window {
             files-usb: root.files-usb;
             material: root.material-name;
             material-color: root.material-color;
+            material-swatch: root.spool-swatch;
+            has-material-swatch: root.spool-known && root.has-spool-swatch;
             print-again => { root.start-print(root.last-name); }
             open(target) => {
                 if (target == "files") { root.files-scroll = 0; root.refresh-files(); root.screen = "files"; }

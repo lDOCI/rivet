@@ -9,6 +9,7 @@ import { Format } from "../kit/format.slint";
 import { Thumb } from "../kit/thumb.slint";
 import { IfsSummary } from "../kit/ifs-summary.slint";
 import { IfsSlot } from "ifs.slint";
+import { ColorSwatch } from "../kit/swatch.slint";
 
 component HeaterRow inherits Rectangle {
     in property <string> name;
@@ -70,6 +71,8 @@ export component HomeScreen inherits VerticalLayout {
     in property <bool> ifs-busy;
     in property <bool> ifs-external;
     callback open-ifs(int);
+    in property <image> material-swatch;
+    in property <bool> has-material-swatch;
     callback open(string);
     callback print-again;
     padding: Tokens.pad;
@@ -254,13 +257,11 @@ export component HomeScreen inherits VerticalLayout {
                 spacing: 14px;
                 VerticalLayout {
                     alignment: center;
-                    Rectangle {
-                        width: 44px;
-                        height: 44px;
-                        border-radius: 22px;
-                        background: root.material-color;
-                        border-width: 4px;
-                        border-color: Tokens.text.with-alpha(0.12);
+                    ColorSwatch {
+                        fallback-color: root.material-color;
+                        swatch: root.material-swatch;
+                        has-image: root.has-material-swatch;
+                        edge: 4px;
                     }
                 }
                 VerticalLayout {

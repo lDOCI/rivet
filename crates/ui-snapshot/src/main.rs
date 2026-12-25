@@ -345,6 +345,89 @@ fn show(ui: &AppWindow, name: &str) {
     }
     ui.set_has_ifs(false);
 
+    if name == "spool-colors" || name.starts_with("spool-home-") {
+        show(
+            ui,
+            if name == "spool-colors" {
+                "spools"
+            } else {
+                "home"
+            },
+        );
+        let examples = [
+            (
+                12,
+                "PLA · Silk Gold / Blue",
+                "FFD166,247BA0",
+                "coaxial",
+                "Polymaker · 480 г · #12",
+            ),
+            (
+                18,
+                "PLA · Silk Tri-color",
+                "EF476F,35C9B0,8B5CF6",
+                "coaxial",
+                "eSun · 620 г · #18",
+            ),
+            (
+                23,
+                "PLA · Rainbow",
+                "FF5A7D,FFB547,F6E05E,45C486,4386EF",
+                "longitudinal",
+                "SUNLU · 740 г · #23",
+            ),
+            (9, "PETG · Blue", "3B82F6", "coaxial", "eSun · 910 г · #9"),
+        ];
+        let selected = match name {
+            "spool-home-triple" => 1,
+            "spool-home-gradient" => 2,
+            _ => 0,
+        };
+        let appearance = |colors: &str, direction: &str| {
+            rivet::spool_color::Appearance::from_filament(
+                &serde_json::json!({"multi_color_hexes": colors, "multi_color_direction": direction}),
+            )
+        };
+        let rows: Vec<rivet::FormRow> = examples
+            .iter()
+            .enumerate()
+            .map(|(i, (id, title, colors, direction, sub))| {
+                let a = appearance(colors, direction);
+                rivet::FormRow {
+                    kind: "link".into(),
+                    key: format!("spool:{id}").into(),
+                    title: (*title).into(),
+                    sub: (*sub).into(),
+                    value: if i == selected {
+                        if ui.get_russian() {
+                            "активна"
+                        } else {
+                            "active"
+                        }
+                    } else {
+                        ""
+                    }
+                    .into(),
+                    has_swatch: a.has_color(),
+                    swatch: a.swatch(),
+                    shown: true,
+                    ..Default::default()
+                }
+            })
+            .collect();
+        ui.set_spool_rows(slint::ModelRc::new(slint::VecModel::from(rows)));
+        let (_, title, colors, direction, _) = examples[selected];
+        let active = appearance(colors, direction);
+        ui.set_has_spoolman(true);
+        ui.set_has_active_spool(true);
+        ui.set_spool_material("PLA".into());
+        ui.set_active_spool(title.into());
+        ui.set_spool_color(active.primary());
+        ui.set_spool_swatch(active.swatch());
+        ui.set_has_spool_swatch(active.has_color());
+        return;
+    }
+
     if matches!(name, "pid-both" | "pid-running") {
         show(ui, "pid");
         ui.set_pid_heater(2);

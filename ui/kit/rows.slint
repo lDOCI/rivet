@@ -1,6 +1,7 @@
 // List rows, hub tile, toggle, segmented. docs/design/design-code.md §4.
 import { Tokens } from "tokens.slint";
 import { Icon } from "controls.slint";
+import { ColorSwatch } from "swatch.slint";
 
 // Row that opens another screen: optional icon tile, title, caption, value, chevron.
 export component LinkRow inherits Rectangle {
@@ -8,6 +9,8 @@ export component LinkRow inherits Rectangle {
     in property <string> sub;
     in property <string> value;
     in property <string> icon;
+    in property <bool> has-swatch;
+    in property <image> swatch;
     callback clicked;
     min-height: Tokens.readable ? 92px : 72px;
     border-radius: Tokens.r-m;
@@ -19,6 +22,11 @@ export component LinkRow inherits Rectangle {
         padding-left: 18px;
         padding-right: 18px;
         spacing: 14px;
+        if root.has-swatch: ColorSwatch {
+            y: (parent.height - self.height) / 2;
+            has-image: true;
+            swatch: root.swatch;
+        }
         if root.icon != "": Rectangle {
             width: 44px;
             height: 44px;
