@@ -169,7 +169,7 @@ mv -f /opt/rivet/.S80rivet.new /opt/rivet/S80rivet
 echo "$what /opt/rivet/rivet ($VERSION)"
 # What Moonraker's update manager reads, and what S80rivet checks the binary against.
 sha256sum /opt/rivet/rivet | sed 's| .*|  rivet|' > /opt/rivet/rivet.sha256
-printf '{"project_name": "rivet", "project_owner": "lDOCI", "version": "%s"}\n' "$VERSION" > /opt/rivet/release_info.json
+printf '{"project_name": "rivet", "project_owner": "lDOCI", "asset_name": "rivet-ad5m.zip", "version": "%s"}\n' "$VERSION" > /opt/rivet/release_info.json
 rm -f /opt/rivet/rolled-back
 conf=/root/printer_data/config/moonraker.conf
 if [ -f $conf ] && ! grep -q '^\[update_manager rivet\]' $conf; then

@@ -1,0 +1,12 @@
+--- a/src/collection/mod.rs
++++ b/src/collection/mod.rs
+@@ -242,6 +242,9 @@
+     #[allow(unused)]
+     shared: Option<Arc<Shared>>,
+     #[allow(unused)]
++    #[cfg(target_has_atomic = "64")]
+     shared_version: u64,
++    #[cfg(not(target_has_atomic = "64"))]
++    shared_version: u32,
+     fallback_cache: FallbackCache,
+ }

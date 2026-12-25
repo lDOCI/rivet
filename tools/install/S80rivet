@@ -153,7 +153,17 @@ supervise() {
     done
 }
 
+# Check before handing the display to the executable. Each ZIP embeds its CPU.
+package_cpu=arm
+check_cpu() {
+    case "$(uname -m):$package_cpu" in
+        arm*:arm|aarch64:arm|mips*:mips) ;;
+        *) echo "Rivet: incompatible package ($package_cpu) for $(uname -m)" >&2; return 1 ;;
+    esac
+}
+
 start() {
+    check_cpu || return 1
     if start-stop-daemon -K -t -q -p $PID_FILE; then
         echo "rivet is already running"
         return 0
@@ -212,6 +222,7 @@ show_first_page() {
 }
 
 restart() {
+    check_cpu || return 1
     stop
     sleep 2
     start
@@ -228,6 +239,7 @@ case "$1" in
         restart
         ;;
     supervise)
+        check_cpu || exit 1
         supervise
         ;;
   *)

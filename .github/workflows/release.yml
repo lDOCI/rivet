@@ -7,6 +7,7 @@ name: Release
 #                                     manager (type web) unpacks: Klipper Mod takes
 #                                     the first asset, Z-Mod the one release_info.json
 #                                     names (asset_name); keep the name
+#   rivet-ad5x.zip                    exact asset for Z-Mod AD5X (MIPS)
 #   rivet-<tag>-usb.zip               install from a USB stick (tools/usb)
 #   rivet-<tag>-usb-remove.zip        remove from a USB stick
 #   rivet-<tag>-installer.tar.gz      install over ssh from a computer
@@ -30,6 +31,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: armv7-unknown-linux-musleabihf
+          components: rust-src
       - uses: Swatinem/rust-cache@v2
         with:
           save-if: false
@@ -44,10 +46,15 @@ jobs:
           esac
 
       - name: build
-        run: cargo printer && cargo printer-watchdog
+        run: |
+          cargo printer && cargo printer-watchdog
+          tools/ad5x/build.sh
 
       - name: package
-        run: tools/package-release.sh "${GITHUB_REF_NAME}" dist
+        run: |
+          tools/package-release.sh "$GITHUB_REF_NAME" dist
+          tools/package-ad5x.sh "$GITHUB_REF_NAME" target/mipsel-ad5x-linux-gnu/release dist
+          python3 tools/check-printer-packages.py dist "$GITHUB_REF_NAME"
 
       - name: publish
         env:
@@ -58,6 +65,8 @@ jobs:
           [ -n "$NOTES" ] || NOTES="Rivet $TAG"
           # rivet-ad5m.zip goes up first: Klipper Mod's Moonraker installs a
           # release's first asset.
-          gh release create "$TAG" dist/rivet-ad5m.zip --title "$TAG" --notes "$NOTES" --latest
+          gh release create "$TAG" dist/rivet-ad5m.zip --title "$TAG" --notes "$NOTES" --draft
+          gh release upload "$TAG" dist/rivet-ad5x.zip
           gh release upload "$TAG" "dist/rivet-$TAG-usb.zip" "dist/rivet-$TAG-usb-remove.zip" \
             "dist/rivet-$TAG-installer.tar.gz"
+          gh release edit "$TAG" --draft=false --latest

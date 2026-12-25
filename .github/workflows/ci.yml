@@ -109,3 +109,19 @@ jobs:
           path: target/armv7-unknown-linux-musleabihf/release/rivet
           if-no-files-found: error
           retention-days: 7
+
+  ad5x:
+    name: printer build (AD5X MIPS)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rust-src
+      - name: Test installer and recovery
+        run: python3 -m unittest discover -s tools/ad5x-test
+      - name: Build and verify MIPS archive
+        run: |
+          tools/ad5x/build.sh
+          tools/package-ad5x.sh ci target/mipsel-ad5x-linux-gnu/release dist
+          python3 tools/check-printer-packages.py dist ci ad5x

@@ -15,6 +15,8 @@ PY
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 cp "$bin/rivet" "$bin/rivet-watchdog" "$root/tools/install/S80rivet" "$work/"
+sed 's/^package_cpu=arm$/package_cpu=mips/' "$root/tools/install/S80rivet" > "$work/S80rivet"
+grep -qx 'package_cpu=mips' "$work/S80rivet"
 chmod 755 "$work/rivet" "$work/rivet-watchdog" "$work/S80rivet"
 python3 - "$work" "$version" <<'PY'
 import hashlib,json,pathlib,sys
