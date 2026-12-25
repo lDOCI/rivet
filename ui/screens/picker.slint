@@ -6,6 +6,7 @@ import { Header, PrimaryButton, SecondaryButton } from "../kit/controls.slint";
 export component ColorPicker inherits VerticalLayout {
     horizontal-stretch: 1;
     in property <string> title;
+    in property <bool> round-preview;
     // A background must stay dark enough for light text on it.
     in property <float> max-value: 1;
     in-out property <float> hue: 170;
@@ -73,6 +74,8 @@ export component ColorPicker inherits VerticalLayout {
             spacing: 10px;
             Rectangle {
                 height: 96px;
+                width: root.round-preview ? 96px : parent.width;
+                border-radius: root.round-preview ? 48px : 0px;
                 background: root.picked;
                 border-width: 1px;
                 border-color: #ffffff1f;

@@ -6,7 +6,12 @@
 //! loop does the rest. On a printer without a known backlight control the
 //! screen simply never sleeps.
 
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+#[cfg(not(target_has_atomic = "64"))]
+use portable_atomic::AtomicU64;
+#[cfg(target_has_atomic = "64")]
+use std::sync::atomic::AtomicU64;
+
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 /// Seconds without a touch before the backlight goes off; 0 = never.
@@ -204,9 +209,25 @@ pub(crate) mod backlight {
                     Self::Disp { .. } => "Allwinner DISP",
                     Self::None => unreachable!(),
                 };
-                tracing::info!(backend, "backlight initialized before restoring brightness");
+                tracing::info!(
+                    backend,
+                    software_dimming = this.software_dimming(),
+                    "backlight initialized before restoring brightness"
+                );
             }
             this
+        }
+
+        /// Binary-only backlights (AD5X GPIO) need image dimming for percent
+        /// settings. Power/sleep continue to use the physical backlight.
+        pub(crate) fn software_dimming(&self) -> bool {
+            match self {
+                Self::Sysfs(dir) => std::fs::read_to_string(dir.join("max_brightness"))
+                    .ok()
+                    .and_then(|v| v.trim().parse::<u32>().ok())
+                    .is_some_and(|max| max == 1),
+                _ => false,
+            }
         }
 
         pub(crate) fn available(&self) -> bool {
@@ -345,6 +366,30 @@ pub(crate) mod backlight {
         }
 
         #[test]
+        fn binary_gpio_uses_image_dimming_but_keeps_physical_sleep() {
+            let path =
+                std::env::temp_dir().join(format!("rivet-binary-light-{}", std::process::id()));
+            std::fs::create_dir(&path).unwrap();
+            std::fs::write(path.join("max_brightness"), "1").unwrap();
+            std::fs::write(path.join("brightness"), "1").unwrap();
+            std::fs::write(path.join("bl_power"), "0").unwrap();
+            let mut light = super::Backlight::Sysfs(path.clone());
+            assert!(light.software_dimming());
+            for percent in [10, 100] {
+                light.set_percent(percent, true);
+                assert_eq!(
+                    std::fs::read_to_string(path.join("brightness")).unwrap(),
+                    "1"
+                );
+            }
+            light.set_on(false);
+            assert_eq!(std::fs::read_to_string(path.join("bl_power")).unwrap(), "4");
+            light.set_on(true);
+            assert_eq!(std::fs::read_to_string(path.join("bl_power")).unwrap(), "0");
+            std::fs::remove_dir_all(path).unwrap();
+        }
+
+        #[test]
         fn sysfs_start_and_sleep_keep_the_saved_brightness() {
             let path = std::env::temp_dir().join(format!(
                 "rivet-backlight-{}-{}",
@@ -359,6 +404,7 @@ pub(crate) mod backlight {
             std::fs::write(path.join("brightness"), "137").unwrap();
             std::fs::write(path.join("bl_power"), "0").unwrap();
             let mut backlight = super::Backlight::Sysfs(path.clone());
+            assert!(!backlight.software_dimming());
             super::super::initialize_backlight(|on| backlight.set_on(on), |_| {});
             assert_eq!(
                 std::fs::read_to_string(path.join("brightness")).unwrap(),

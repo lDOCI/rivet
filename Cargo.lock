@@ -1041,6 +1041,7 @@ dependencies = [
  "fontique",
  "i-slint-core",
  "libc",
+ "portable-atomic",
  "slint",
  "tracing",
 ]
@@ -1149,8 +1150,6 @@ dependencies = [
 [[package]]
 name = "fontique"
 version = "0.11.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6688bc1294fe7117d788937b6c53480169b29c566954af490830d4c09da9516a"
 dependencies = [
  "hashbrown 0.17.1",
  "linebender_resource_handle",
@@ -2527,6 +2526,7 @@ dependencies = [
  "anyhow",
  "futures-util",
  "model",
+ "portable-atomic",
  "serde_json",
  "thiserror 2.0.21",
  "tokio",
@@ -3579,6 +3579,7 @@ dependencies = [
  "model",
  "moonraker",
  "png 0.17.16",
+ "portable-atomic",
  "serde",
  "serde_json",
  "slint",

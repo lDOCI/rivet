@@ -196,6 +196,12 @@ stop() {
     fi
     rm -f $PID_FILE
     show_first_page
+    # AD5X GPIO may still be asleep when another screen takes over.
+    gpio=/sys/class/backlight/backlight_gpio0
+    if [ -r "$gpio/max_brightness" ] && [ "$(cat "$gpio/max_brightness")" = 1 ]; then
+        echo 1 > "$gpio/brightness" || true
+        echo 0 > "$gpio/bl_power" || true
+    fi
 }
 
 # Rivet flips between two pages of video memory and may stop on the second.

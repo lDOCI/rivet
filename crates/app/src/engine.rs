@@ -1,6 +1,11 @@
 //! Network side: owns the Moonraker client and printer state, pushes
 //! throttled snapshots to the UI thread and executes UI commands.
 
+#[cfg(not(target_has_atomic = "64"))]
+use portable_atomic::AtomicU64;
+#[cfg(target_has_atomic = "64")]
+use std::sync::atomic::AtomicU64;
+
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use model::{Connection, Klippy, PrinterState, Snapshot};
@@ -8,10 +13,7 @@ use moonraker::{Client, Event};
 use serde_json::{json, Value};
 use tokio::{sync::mpsc, time::MissedTickBehavior};
 
-use std::sync::{
-    atomic::{AtomicU64, Ordering},
-    Arc, Mutex,
-};
+use std::sync::{atomic::Ordering, Arc, Mutex};
 
 use slint::{Rgba8Pixel, SharedPixelBuffer};
 
@@ -180,6 +182,10 @@ fn image_of(preview: Option<Preview>) -> (slint::Image, bool) {
 #[derive(Debug, Clone)]
 pub enum Command {
     CheckOperation,
+    Ifs {
+        action: crate::ifs::Action,
+        slot: i32,
+    },
     HomeAll,
     Pause,
     Resume,
@@ -342,6 +348,7 @@ pub enum Command {
     QueueClear,
     /// Start a file again, by its path in `gcodes`.
     StartPrint(String),
+    StartExternal(String),
     EmergencyStop,
     FirmwareRestart,
 }
@@ -382,6 +389,11 @@ pub async fn run(
     let mut cool_at: Option<Instant> = None;
     let mut operation = crate::operation::Gate::default();
     let mut operation_uncertain = false;
+    let mut external_start: Option<u64> = None;
+    let mut external_generation = 0u64;
+    let mut external_job = false;
+    let mut external_file = String::new();
+    let mut external_seen = false;
     let mut resume_choice: Option<(u64, Box<crate::resume::Choice>, Box<Command>)> = None;
     let mut cool_shown_minutes = -1;
     // Motors still after homing: off after two minutes (see model::MotorIdle).
@@ -460,6 +472,14 @@ pub async fn run(
                     }
                     _ => {}
                 }
+                if matches!(cmd, Command::StartPrint(_) | Command::StartExternal(_) | Command::QueueRun(true))
+                    && (external_start.is_some() || operation.active.is_some() || printing) { continue; }
+                if let Command::StartExternal(file) = &cmd {
+                    external_file = file.clone();
+                    external_generation = external_generation.wrapping_add(1);
+                    external_start = Some(external_generation);
+                    let _ = ui.upgrade_in_event_loop(|ui| ui.set_ifs_start_busy(true));
+                }
                 let mut continuing_resume = false;
                 if let Command::ResumeDecision(decision) = &cmd {
                     let decision = *decision;
@@ -475,6 +495,13 @@ pub async fn run(
                     continuing_resume = true;
                 }
                 if matches!(cmd, Command::CheckOperation) {
+                    if let Some(generation) = external_start {
+                        let (client, tx) = (client.clone(), resync_tx.clone());
+                        tokio::spawn(async move {
+                            let stopped = client.gcode("CHECK_PRINT_PREPARED\nM400").await.is_ok();
+                            let _ = tx.send(Internal::ExternalChecked { generation, stopped });
+                        });
+                    }
                     if operation.active.is_some() && operation_uncertain {
                         operation_uncertain = false;
                         let (client, tx, generation) = (client.clone(), resync_tx.clone(), operation.generation);
@@ -486,6 +513,10 @@ pub async fn run(
                     continue;
                 }
                 let work = operation_for(&cmd);
+                if external_start.is_some() && (work.is_some() || matches!(cmd, Command::Ifs { .. })) {
+                    let _ = ui.upgrade_in_event_loop(|ui| { ui.set_extrude_busy(false); ui.set_resume_busy(false); });
+                    continue;
+                }
                 if work == Some(crate::operation::Kind::Resume) && state.snapshot().print_state != "paused" {
                     if operation.active == Some(crate::operation::Kind::Resume) { operation.stopped(); }
                     let _ = ui.upgrade_in_event_loop(|ui| {
@@ -502,14 +533,14 @@ pub async fn run(
                     operation_uncertain = false;
                     let snap = state.snapshot();
                     tracing::info!(?kind, ?cmd, temperature = snap.extruder.temperature, target = snap.extruder.target, print_state = %snap.print_state, "starting filament/resume operation");
-                    cool_at = None;
+                    if kind != crate::operation::Kind::Configure { cool_at = None; }
                     let _ = ui.upgrade_in_event_loop(move |ui| {
                         ui.set_extrude_busy(kind != crate::operation::Kind::Resume);
                         ui.set_resume_busy(kind == crate::operation::Kind::Resume);
                         ui.set_operation_kind(kind.tag().into());
                         ui.set_operation_stage("preparing".into());
                     });
-                } else if operation.active.is_some() && (matches!(&cmd, Command::SetNozzle(_)) || matches!(&cmd, Command::Gcode(g) if g.contains("LOAD_MATERIAL") || g.contains("INTERACTIVE_LOAD"))) {
+                } else if operation.active.is_some() && (matches!(&cmd, Command::SetNozzle(_) | Command::Ifs { .. }) || matches!(&cmd, Command::Gcode(g) if g.contains("LOAD_MATERIAL") || g.contains("INTERACTIVE_LOAD") || crate::ifs::is_command(g))) {
                     // Closing a firmware filament dialog can restore its old
                     // heater target. Do not do that while its motor still runs.
                     continue;
@@ -540,6 +571,8 @@ pub async fn run(
                 let resync = resync_tx.clone();
                 let generation = operation.generation;
                 let manual_motion = matches!(cmd, Command::Extrude { .. });
+                let external = matches!(cmd, Command::StartExternal(_));
+                let start_generation = external_generation;
                 tokio::spawn(async move {
                     let (result, sent) = if work == Some(crate::operation::Kind::Resume) && !matches!(cmd, Command::ResumeConfirmed { .. }) {
                         match crate::resume::inspect(&client).await {
@@ -558,6 +591,10 @@ pub async fn run(
                             Err(err) => (Err(err), false),
                         }
                     } else { (execute(&client, &cmd, &ui, &thumbs).await, true) };
+                    if external {
+                        let uncertain = matches!(&result, Err(moonraker::Error::Timeout | moonraker::Error::Closed));
+                        let _ = resync.send(Internal::ExternalFinished { generation: start_generation, success: result.is_ok(), uncertain });
+                    }
                     if work.is_some() {
                         let mut uncertain = sent && matches!(&result, Err(moonraker::Error::Timeout | moonraker::Error::Closed));
                         if sent && matches!(&result, Err(moonraker::Error::Rpc { .. })) {
@@ -583,6 +620,23 @@ pub async fn run(
             }
             Some(internal) = resync_rx.recv() => match internal {
                 Internal::Resync => resync_status(&client, &mut state).await,
+                Internal::ExternalFinished { generation, success, uncertain } => {
+                    if generation != external_generation { continue; }
+                    if success || uncertain { external_job = true; }
+                    if !success && !uncertain { external_start = None; }
+                    let pending = external_start.is_some();
+                    let _ = ui.upgrade_in_event_loop(move |ui| {
+                        ui.set_ifs_start_busy(pending);
+                        if success { ui.set_ifs_external_next(false); }
+                    });
+                }
+                Internal::ExternalChecked { generation, stopped } => {
+                    if external_start == Some(generation) && stopped {
+                        external_start = None;
+                        if !matches!(state.snapshot().print_state.as_str(), "printing" | "paused") { external_job = false; }
+                        let _ = ui.upgrade_in_event_loop(|ui| ui.set_ifs_start_busy(false));
+                    }
+                }
                 Internal::ResumeChoice { generation, choice, command } => {
                     if generation != operation.generation || operation.active != Some(crate::operation::Kind::Resume) { continue; }
                     let (saved, suggested, can_keep, keep_temperature) = (choice.saved as f32, choice.suggested as f32, choice.can_keep, choice.keep_temperature as f32);
@@ -696,6 +750,14 @@ pub async fn run(
                     operation.stopped();
                     let _ = ui.upgrade_in_event_loop(|ui| { ui.set_resume_busy(false); ui.set_operation_stage("".into()); });
                 }
+                if external_job && snap.filename == external_file && matches!(snap.print_state.as_str(), "printing" | "paused") {
+                    external_seen = true;
+                    external_start = None;
+                    let _ = ui.upgrade_in_event_loop(|ui| { ui.set_ifs_start_busy(false); ui.set_ifs_external_active(true); ui.set_ifs_external_next(false); });
+                } else if external_seen && matches!(snap.print_state.as_str(), "standby" | "complete" | "cancelled" | "error") {
+                    external_seen = false; external_job = false;
+                    let _ = ui.upgrade_in_event_loop(|ui| ui.set_ifs_external_active(false));
+                }
                 if operation.observe(&snap.print_state) {
                     operation_uncertain = false;
                     let _ = ui.upgrade_in_event_loop(|ui| {
@@ -705,6 +767,7 @@ pub async fn run(
                 }
                 if let Some(kind) = operation.active.filter(|_| resume_choice.is_none()) {
                     let stage = if operation_uncertain { "uncertain" }
+                        else if kind == crate::operation::Kind::Configure { "saving" }
                         else if snap.extruder.target > 0.0 && snap.extruder.temperature + 2.0 < snap.extruder.target { "heating" }
                         else if kind == crate::operation::Kind::Resume { "resuming" }
                         else { "moving" };
@@ -1023,6 +1086,15 @@ fn restart_self(why: &str) {
 
 /// Things the engine tells itself from spawned tasks.
 enum Internal {
+    ExternalFinished {
+        generation: u64,
+        success: bool,
+        uncertain: bool,
+    },
+    ExternalChecked {
+        generation: u64,
+        stopped: bool,
+    },
     ResumeChoice {
         generation: u64,
         choice: Box<crate::resume::Choice>,
@@ -1053,7 +1125,10 @@ fn blocked_by_prompt(state: &PrinterState, cmd: &Command) -> bool {
     state.has_pending_prompt()
         && matches!(
             cmd,
-            Command::StartPrint(_) | Command::QueueRun(true) | Command::QueueAdd(_)
+            Command::StartPrint(_)
+                | Command::StartExternal(_)
+                | Command::QueueRun(true)
+                | Command::QueueAdd(_)
         )
 }
 
@@ -1062,18 +1137,7 @@ fn push_prompt(ui: &slint::Weak<AppWindow>, prompt: Option<model::Prompt>) {
     let _ = ui.upgrade_in_event_loop(move |ui| {
         let prompt = prompt.unwrap_or_default();
         let shown = !prompt.title.is_empty() || !prompt.buttons.is_empty();
-        let buttons: Vec<crate::PromptButton> = prompt
-            .buttons
-            .into_iter()
-            .map(|b| crate::PromptButton {
-                label: b.label.into(),
-                gcode: b.gcode.into(),
-                style: b.style.into(),
-            })
-            .collect();
-        ui.set_prompt_title(prompt.title.into());
-        ui.set_prompt_text(prompt.text.join("\n").into());
-        ui.set_prompt_buttons(slint::ModelRc::new(slint::VecModel::from(buttons)));
+        crate::prompts::show(&ui, prompt);
         if shown {
             // A firmware dialog takes priority over file confirmations/keypads.
             ui.set_overlay("".into());
@@ -1264,6 +1328,30 @@ async fn system_info(client: &Client, ui: &slint::Weak<AppWindow>) {
         .ok()
         .and_then(|p| p.parent().map(|d| d.join("rolled-back")))
         .is_some_and(|p| p.exists());
+    let candidate = rivet
+        .as_ref()
+        .filter(|r| !r.1 && !rolled_back)
+        .map(|r| r.2.clone());
+    if let Some(tag) = candidate.clone() {
+        let updater = updates["version_info"]["rivet"].clone();
+        let weak = ui.clone();
+        // Network probing must not delay initial printer setup or status updates.
+        tokio::spawn(async move {
+            let available = crate::updates::available(&updater).await;
+            let _ = weak.upgrade_in_event_loop(move |ui| {
+                if ui.get_rivet_update_target().as_str() != tag {
+                    return;
+                }
+                let words = slint::ComponentHandle::global::<crate::Strings>(&ui);
+                ui.set_rivet_update(available);
+                ui.set_ver_rivet_sub(if available {
+                    words.get_update_to().replace("{}", &tag).into()
+                } else {
+                    words.get_update_package_unavailable()
+                });
+            });
+        });
+    }
     let zone = crate::timezone::current();
     // Z-Mod's macro sets the zone; on Klipper Mod Rivet writes it.
     let zone_macro = objects["objects"].as_array().is_some_and(|o| {
@@ -1324,7 +1412,11 @@ async fn system_info(client: &Client, ui: &slint::Weak<AppWindow>) {
             None => (String::new(), None),
         };
         ui.set_ver_rivet_sub(rivet_sub.into());
-        ui.set_rivet_update(update.is_some());
+        ui.set_rivet_update(false);
+        ui.set_rivet_update_target(candidate.clone().unwrap_or_default().into());
+        if candidate.is_some() {
+            ui.set_ver_rivet_sub(words.get_update_package_checking());
+        }
         ui.set_rivet_update_sub(
             update
                 .map(|v| words.get_rivet_to().replace("{}", &v))
@@ -1775,6 +1867,11 @@ async fn subscribe(client: &Client, state: &mut PrinterState) {
             Vec::new()
         }
     };
+    state.ifs_objects = available
+        .iter()
+        .filter(|n| model::ifs::is_object(n))
+        .cloned()
+        .collect();
     state.macros = model::macro_names(&available);
     if let Ok(store) = client
         .call_timeout("server.gcode_store", json!({ "count": 100 }), SETUP_TIMEOUT)
@@ -2467,7 +2564,13 @@ async fn load_settings(
         crate::theme::set_own(own_accent, own_base);
         crate::theme::apply(&ui, accent, base);
     });
-    let brightness = saved["brightness"].as_f64().unwrap_or(75.0) as f32;
+    // On the AD5X a fresh framebuffer starts at full image intensity.
+    let default_brightness = if cfg!(target_arch = "mips") {
+        100.0
+    } else {
+        75.0
+    };
+    let brightness = number("brightness", default_brightness);
     let _ = ui.upgrade_in_event_loop(move |ui| ui.set_set_brightness(brightness));
     let (invert, jog_xy, jog_z) = (
         [flag("invert_x"), flag("invert_y"), flag("invert_z")],
@@ -2806,8 +2909,17 @@ async fn list_spools(client: &Client, ui: &slint::Weak<AppWindow>) -> Result<(),
         use slint::ComponentHandle;
         let text = ui.global::<crate::Strings>();
         let grams = |g: f64| text.get_grams().replace("{}", &format!("{g:.0}"));
+        let slot_id = ui.get_ifs_spool_slot();
+        let slots = ui.get_ifs_slots();
+        let target_active = if slot_id > 0 {
+            slint::Model::iter(&slots)
+                .find(|s| s.id == slot_id)
+                .map_or(0, |s| i64::from(s.spool_id))
+        } else {
+            active
+        };
         let mut active_name = String::new();
-        let rows: Vec<crate::FormRow> = items
+        let mut rows: Vec<crate::FormRow> = items
             .into_iter()
             .map(|(id, title, vendor, left)| {
                 let sub = [vendor, grams(left), format!("#{id}")]
@@ -2823,7 +2935,7 @@ async fn list_spools(client: &Client, ui: &slint::Weak<AppWindow>) -> Result<(),
                     key: format!("spool:{id}").into(),
                     title: title.into(),
                     sub: sub.into(),
-                    value: if id == active {
+                    value: if id == target_active {
                         text.get_active()
                     } else {
                         "".into()
@@ -2833,6 +2945,23 @@ async fn list_spools(client: &Client, ui: &slint::Weak<AppWindow>) -> Result<(),
                 }
             })
             .collect();
+        if slot_id > 0 {
+            rows.insert(
+                0,
+                crate::FormRow {
+                    kind: "link".into(),
+                    key: "spool:0".into(),
+                    title: text.get_no_spool(),
+                    value: if target_active == 0 {
+                        text.get_active()
+                    } else {
+                        "".into()
+                    },
+                    shown: true,
+                    ..Default::default()
+                },
+            );
+        }
         ui.set_spool_rows(slint::ModelRc::new(slint::VecModel::from(rows)));
         ui.set_active_spool(active_name.into());
         ui.set_has_active_spool(active > 0);
@@ -2846,6 +2975,7 @@ async fn list_spools(client: &Client, ui: &slint::Weak<AppWindow>) -> Result<(),
 async fn resync_status(client: &Client, state: &mut PrinterState) {
     let mut objects: Vec<String> = state.leds.clone();
     objects.extend(state.fan_objects.iter().cloned());
+    objects.extend(state.ifs_objects.iter().cloned());
     let query = model::subscription_for(&objects);
     if let Ok(mut result) = client
         .call_timeout("printer.objects.query", query, SETUP_TIMEOUT)
@@ -2864,6 +2994,7 @@ fn operation_for(cmd: &Command) -> Option<crate::operation::Kind> {
         } else {
             Kind::Load
         }),
+        Command::Ifs { action, .. } => Some(action.operation()),
         Command::Resume | Command::ResumeConfirmed { .. } => Some(Kind::Resume),
         Command::Gcode(script) => crate::operation::macro_kind(script),
         _ => None,
@@ -3011,6 +3142,17 @@ async fn execute(
         return client.gcode(&code).await;
     }
     match cmd {
+        Command::Ifs { action, slot } => {
+            let (status, print_state) = crate::ifs::inspect(client).await?;
+            let code = crate::ifs::script(action, *slot, &status, &print_state)?;
+            client
+                .gcode(&if action.motion().is_some() {
+                    format!("{code}\nM400")
+                } else {
+                    code
+                })
+                .await
+        }
         Command::HomeAll => client.gcode("G28").await,
         Command::Pause => client
             .call("printer.print.pause", Value::Null)
@@ -3041,11 +3183,21 @@ async fn execute(
             .call("printer.print.cancel", Value::Null)
             .await
             .map(drop),
+        Command::StartExternal(file) => crate::external_spool::start(client, file).await,
         Command::StartPrint(file) => client
             .call("printer.print.start", json!({ "filename": file }))
             .await
             .map(drop),
         Command::Gcode(script) if crate::operation::macro_kind(script).is_some() => {
+            if crate::ifs::is_motion(script) {
+                let (status, print_state) = crate::ifs::inspect(client).await?;
+                if !status.can_control(&print_state) {
+                    return Err(moonraker::Error::Rpc {
+                        code: 400,
+                        message: "IFS is not ready for filament motion".into(),
+                    });
+                }
+            }
             // Firmware macros own their sensor/heating policy; wait for their
             // queued motion without applying Rivet's raw-extrusion guard.
             client.gcode(&format!("{script}\nM400")).await?;
@@ -3312,6 +3464,19 @@ async fn execute(
                 "shutdown" => client.call("machine.shutdown", json!({})).await.map(drop)?,
                 "stock" => gcode(client, "REBOOT_STOCK_SYSTEM").await?,
                 "update-rivet" => {
+                    let status = client
+                        .call_timeout(
+                            "machine.update.status",
+                            json!({ "refresh": false }),
+                            SETUP_TIMEOUT,
+                        )
+                        .await?;
+                    if !crate::updates::available(&status["version_info"]["rivet"]).await {
+                        return Err(moonraker::Error::Rpc {
+                            code: 400,
+                            message: "A compatible Rivet release package is unavailable".into(),
+                        });
+                    }
                     let _ = ui.upgrade_in_event_loop(|ui| {
                         let words = slint::ComponentHandle::global::<crate::Strings>(&ui);
                         ui.set_rivet_update_sub(words.get_rivet_updating());
@@ -3724,6 +3889,7 @@ fn update_rows(
 fn push(ui: &slint::Weak<AppWindow>, s: Snapshot) {
     let _ = ui.upgrade_in_event_loop(move |ui| {
         crate::resonance::show_progress(&ui);
+        crate::ifs::show(&ui, &s.ifs);
         let link = match (s.connection, s.klippy) {
             (Connection::Connected, Klippy::Ready) => "ready",
             (Connection::Connected, Klippy::Startup) => "startup",

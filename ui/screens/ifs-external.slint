@@ -1,0 +1,44 @@
+import { Tokens } from "../kit/tokens.slint";
+import { Header, PrimaryButton, SecondaryButton } from "../kit/controls.slint";
+import { ScrollList } from "../kit/scroll.slint";
+export component ExternalSpoolScreen inherits VerticalLayout {
+    in property <bool> selected;
+    in property <bool> active;
+    in property <bool> starting;
+    in property <bool> busy;
+    in property <string> print-state;
+    in property <float> nozzle;
+    in property <float> target;
+    callback back;
+    callback choose(bool);
+    callback load;
+    callback extruder;
+    callback check;
+    padding: Tokens.pad; spacing: 12px;
+    property <bool> idle: root.print-state == "standby" || root.print-state == "complete" || root.print-state == "cancelled";
+    Header { title: @tr("External spool"); back-clicked => { root.back(); } }
+    ScrollList {
+        vertical-stretch: 1;
+        Text { text: root.active ? @tr("This print uses the external spool")
+                : root.selected ? @tr("Selected for the next print from Rivet") : @tr("Print with one spool, without IFS");
+            color: root.selected || root.active ? Tokens.accent-hi : Tokens.text;
+            font-size: Tokens.readable ? 28px : 24px; font-weight: 800; wrap: word-wrap; }
+        Text { text: @tr("Feed the filament directly into the extruder. All colours in the file will use this spool.");
+            color: Tokens.text-2; font-size: Tokens.body; wrap: word-wrap; }
+        Text { text: @tr("The choice applies once, only to a print started here. Z-Mod's saved settings stay unchanged.");
+            color: Tokens.text-2; font-size: Tokens.body; wrap: word-wrap; }
+        Text { text: @tr("Nozzle: {}° / {}°",round(root.nozzle),round(root.target)); color: Tokens.text; font-size: Tokens.row-title; }
+        if root.starting: Text { text: @tr("Waiting for the printer to confirm the start…"); color: Tokens.warn; font-size: Tokens.body; wrap: word-wrap; }
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        SecondaryButton { horizontal-stretch: 1; text: @tr("Load filament"); enabled: !root.busy && !root.starting && root.print-state != "printing"; clicked => { root.load(); } }
+        SecondaryButton { horizontal-stretch: 1; text: @tr("Extruder"); enabled: !root.starting; clicked => { root.extruder(); } }
+    }
+    if !root.starting: PrimaryButton {
+        text: root.selected ? @tr("Use normal printer settings") : @tr("Use for the next print");
+        enabled: root.idle && !root.busy;
+        clicked => { root.choose(!root.selected); }
+    }
+    if root.starting: PrimaryButton { text: @tr("Check operation"); clicked => { root.check(); } }
+}

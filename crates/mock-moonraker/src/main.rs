@@ -266,7 +266,21 @@ async fn main() -> anyhow::Result<()> {
         "mock Moonraker on ws://{addr}/websocket (type: print [file] | shutdown | ready)"
     );
 
-    let sim: Shared = Arc::new(Mutex::new(Sim::new()));
+    let mut initial = Sim::new();
+    if std::env::var_os("MOCK_AD5X").is_some() {
+        let ifs: Value = serde_json::from_str(include_str!(
+            "../../model/tests/fixtures/ad5x/ifs-status.json"
+        ))?;
+        initial
+            .status
+            .as_object_mut()
+            .unwrap()
+            .extend(ifs.as_object().unwrap().clone());
+        if std::env::var_os("MOCK_IFS_HTTP_FLAG_FALSE").is_some() {
+            initial.status["zmod_color"]["ifs"] = json!(false);
+        }
+    }
+    let sim: Shared = Arc::new(Mutex::new(initial));
     let (push_tx, _) = broadcast::channel::<Push>(64);
 
     // Physics tick, 4 Hz like Klipper's status updates.
@@ -405,6 +419,15 @@ fn handle(sim: &Shared, req: &Value) -> (Option<Value>, Option<Push>) {
     const NOT_READY: (i64, &str) = (503, "Klippy Host not connected");
     let result: Result<Value, (i64, &str)> = match method {
         "server.connection.identify" => Ok(json!({ "connection_id": 1 })),
+        "server.database.get_item"
+            if params["namespace"] == "rivet" && std::env::var_os("MOCK_BRIGHTNESS").is_some() =>
+        {
+            let brightness: u32 = std::env::var("MOCK_BRIGHTNESS")
+                .unwrap()
+                .parse()
+                .unwrap_or(100);
+            Ok(json!({"namespace":"rivet","value":{"brightness":brightness.clamp(5,100)}}))
+        }
         "server.info" => Ok(json!({ "klippy_connected": true, "klippy_state": sim.klippy })),
         "printer.info" => Ok(json!({ "state": sim.klippy, "state_message": sim.state_message })),
         "server.files.list" => {

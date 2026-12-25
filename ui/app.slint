@@ -1,3 +1,6 @@
+import { ExternalSpoolScreen } from "screens/ifs-external.slint";
+import { IfsScreen, IfsSlot } from "screens/ifs.slint";
+export { IfsSlot }
 import { Tokens } from "kit/tokens.slint";
 export { Tokens }
 import { Glide } from "kit/scroll.slint";
@@ -12,6 +15,9 @@ export { FormRow }
 
 // Words the engine puts into rows it builds (spools): translated here, read from Rust.
 export global Strings {
+    out property <string> update-package-checking: @tr("Checking the compatible update package…");
+    out property <string> update-package-unavailable: @tr("A compatible update package is currently unavailable");
+    out property <string> no-spool: @tr("No Spoolman assignment");
     out property <string> active: @tr("active");
     // "{}" stays in for the engine to fill.
     out property <string> grams: @tr("{} g", "{}");
@@ -260,6 +266,27 @@ export component AppWindow inherits Window {
     callback retry-now();
     // What the Klipper shutdown is about ("timer", "lost", ...), for plain words.
     in property <string> error-kind;
+    in-out property <string> rivet-update-target;
+    in property <bool> has-ifs;
+    in property <[IfsSlot]> ifs-slots;
+    in property <bool> ifs-online;
+    in property <bool> ifs-native;
+    in property <bool> ifs-afc;
+    in property <bool> ifs-ready;
+    in property <bool> ifs-head-present;
+    in-out property <bool> ifs-external-next;
+    in property <bool> ifs-external-active;
+    in property <bool> ifs-start-busy;
+    in-out property <int> ifs-edit-slot;
+    in-out property <color> ifs-edit-color;
+    callback ifs-color(int, color);
+
+    in property <bool> ifs-hardware-busy;
+    in property <string> ifs-error;
+    in property <bool> ifs-can-clear-error;
+    in-out property <int> ifs-selected;
+    in-out property <int> ifs-spool-slot;
+    callback ifs-action(string, int, string);
     in property <bool> has-spoolman;
     in property <[FormRow]> spool-rows;
     in property <string> active-spool;
@@ -714,6 +741,9 @@ export component AppWindow inherits Window {
     in property <string> prompt-title;
     in property <string> prompt-text;
     in property <[PromptButton]> prompt-buttons;
+    in property <bool> prompt-palette;
+    in property <int> prompt-body-count;
+    in property <int> prompt-footer-count;
 
     property <bool> ready: root.link-state == "ready";
     property <bool> busy: root.ready && (root.print-state == "printing" || root.print-state == "paused");
@@ -727,7 +757,7 @@ export component AppWindow inherits Window {
     HorizontalLayout {
         visible: !root.covered;
         Rail {
-            active: !root.ready ? "" : (root.screen == "fans" || root.screen == "filament" || root.screen == "heating" || root.screen == "heat-presets" || root.screen == "temp-graph" || root.screen == "motion" || root.screen == "extruder" || root.screen == "light" || root.screen == "speed" || root.screen == "zoffset" || root.screen == "motion-more" || root.screen == "retraction" || root.screen == "dryer" || root.screen == "spools" || root.screen == "devices") ? "control"
+            active: !root.ready ? "" : (root.screen == "ifs" || root.screen == "ifs-color" || root.screen == "ifs-external" || root.screen == "fans" || root.screen == "filament" || root.screen == "heating" || root.screen == "heat-presets" || root.screen == "temp-graph" || root.screen == "motion" || root.screen == "extruder" || root.screen == "light" || root.screen == "speed" || root.screen == "zoffset" || root.screen == "motion-more" || root.screen == "retraction" || root.screen == "dryer" || root.screen == "spools" || root.screen == "devices") ? "control"
                 : (root.screen == "control" || root.screen == "tools" || root.screen == "settings" || root.screen == "messages") ? root.screen
                 : (root.screen == "set-screen" || root.screen == "set-theme" || root.screen == "theme-picker" || root.screen == "set-lock" || root.screen == "set-sound" || root.screen == "set-language" || root.screen == "time-zone" || root.screen == "set-safety" || root.screen == "set-system" || root.screen == "set-network" || root.screen == "wifi-join" || root.screen == "set-printers" || root.screen == "set-updates") ? "settings"
                 : (root.screen == "console" || root.screen == "macros" || root.screen == "macro-params" || root.screen == "calibrate" || root.screen == "bed-mesh" || root.screen == "mesh-profiles" || root.screen == "screws" || root.screen == "probe" || root.screen == "shaper" || root.screen == "shaper-result" || root.screen == "belts" || root.screen == "pid" || root.screen == "pa" || root.screen == "tmc" || root.screen == "limits" || root.screen == "sensors" || root.screen == "history" || root.screen == "service" || root.screen == "camera") ? "tools"
@@ -752,10 +782,11 @@ export component AppWindow inherits Window {
             light-text: root.has-light ? (root.light-on ? round(root.light-level) + "%" : @tr("off")) : "";
             speed-percent: round(root.speed-percent);
             z-offset: root.z-offset;
+            has-ifs: root.has-ifs;
             has-devices: root.power-rows.length > 0 || root.pin-rows.length > 0;
             open(target) => {
                 if (target == "zoffset") { root.tune-z-start = root.z-offset; }
-                if (target == "fans" || target == "heating" || target == "motion" || target == "extruder" || target == "light" || target == "speed" || target == "zoffset" || target == "devices") { root.screen = target; }
+                if (target == "ifs" || target == "fans" || target == "heating" || target == "motion" || target == "extruder" || target == "light" || target == "speed" || target == "zoffset" || target == "devices") { root.screen = target; }
             }
         }
         if root.ready && root.screen == "light": LightForm {
@@ -819,7 +850,7 @@ export component AppWindow inherits Window {
                 : root.can-extrude ? @tr("hot enough to extrude") : @tr("too cold to extrude");
             nozzle-value: round(root.extruder-temp) + "° / " + round(root.extruder-target) + "°";
             load-value: root.material-name;
-            unload-shown: root.has-load-macros;
+            unload-shown: root.has-load-macros || root.has-ifs;
             length-sel: root.extrude-length;
             length-sub: root.extrude-length == 4 ? @tr("custom: {} mm", root.extrude-custom) : @tr("per press");
             rate-sel: root.extrude-rate;
@@ -867,8 +898,8 @@ export component AppWindow inherits Window {
                 }
                 if (key == "spools") { root.list-spools(); root.screen = "spools"; }
                 if (key == "retraction") { root.screen = "retraction"; }
-                if (key == "load" && !root.extrude-busy && !root.resume-busy) { root.filament-step = 1; root.screen = "filament"; }
-                if (key == "unload" && !root.extrude-busy && !root.resume-busy) { root.run-gcode("UNLOAD_FILAMENT"); }
+                if (key == "load" && !root.extrude-busy && !root.resume-busy) { root.filament-step = 1; root.screen = root.has-ifs ? "ifs" : "filament"; }
+                if (key == "unload" && !root.extrude-busy && !root.resume-busy) { if (root.has-ifs) { root.screen = "ifs"; } else { root.run-gcode("UNLOAD_FILAMENT"); } }
                 if (key == "dryer") { root.screen = "dryer"; }
             }
         }
@@ -897,11 +928,57 @@ export component AppWindow inherits Window {
                 }
             }
         }
+        if root.ready && root.screen == "ifs": IfsScreen {
+            slots: root.ifs-slots;
+            online: root.ifs-online; native: root.ifs-native; afc: root.ifs-afc;
+            spoolman: root.has-spoolman && root.ifs-afc;
+            ready: root.ifs-ready; head-present: root.ifs-head-present; hardware-busy: root.ifs-hardware-busy;
+            busy: root.extrude-busy || root.resume-busy || root.ifs-start-busy;
+            stage: root.ifs-start-busy ? "starting" : root.operation-stage;
+            print-state: root.print-state;
+            error: root.ifs-error; can-clear-error: root.ifs-can-clear-error;
+            nozzle: root.extruder-temp; target: root.extruder-target;
+            selected <=> root.ifs-selected;
+            back => { root.screen = "control"; }
+            manual => { root.screen = "extruder"; }
+            external => { root.screen = "ifs-external"; }
+            action(name, slot, value) => {
+                root.ifs-edit-slot = slot;
+                if (name == "color") { root.ifs-edit-color = root.ifs-slots[root.ifs-selected].color; root.screen = "ifs-color"; }
+                else if (name == "mark-loaded") { root.overlay = "ifs-mark-loaded"; }
+                else { root.ifs-action(name, slot, value); }
+            }
+            spool(slot) => { root.ifs-spool-slot = slot; root.list-spools(); root.screen = "spools"; }
+            check => { root.check-operation(); }
+        }
+        if root.ready && root.screen == "ifs-color": ColorPicker {
+            title: @tr("Slot {} colour", root.ifs-edit-slot);
+            hue: root.ifs-edit-color.to-hsv().hue;
+            sat: root.ifs-edit-color.to-hsv().saturation;
+            val: root.ifs-edit-color.to-hsv().value;
+            round-preview: true;
+            done(c) => { root.ifs-color(root.ifs-edit-slot,c); root.screen = "ifs"; }
+            back => { root.screen = "ifs"; }
+        }
+        if root.ready && root.screen == "ifs-external": ExternalSpoolScreen {
+            selected: root.ifs-external-next; active: root.ifs-external-active;
+            starting: root.ifs-start-busy; busy: root.extrude-busy || root.resume-busy || root.ifs-hardware-busy;
+            print-state: root.print-state; nozzle: root.extruder-temp; target: root.extruder-target;
+            back => { root.screen = "ifs"; }
+            choose(on) => { root.ifs-external-next = on; }
+            load => { root.filament-step = 1; root.screen = "filament"; }
+            extruder => { root.screen = "extruder"; }
+            check => { root.check-operation(); }
+        }
         if root.ready && root.screen == "spools": SpoolsForm {
             spools-items: root.spool-rows;
+            spool-clear-shown: root.ifs-spool-slot == 0;
             spool-clear-enabled: root.has-active-spool;
-            back => { root.screen = "extruder"; }
-            activate(key) => { root.pick-spool(key); }
+            back => { root.screen = root.ifs-spool-slot > 0 ? "ifs" : "extruder"; root.ifs-spool-slot = 0; }
+            activate(key) => {
+                if (root.ifs-spool-slot > 0) { root.ifs-action("spool", root.ifs-spool-slot, key); root.ifs-spool-slot = 0; root.screen = "ifs"; }
+                else { root.pick-spool(key); }
+            }
         }
         if root.ready && root.screen == "devices": DevicesForm {
             power-section-shown: root.power-rows.length > 0;
@@ -1578,16 +1655,22 @@ export component AppWindow inherits Window {
             layer: root.layer;
             total-layers: root.total-layers;
             progress: root.progress;
-            has-load-macros: root.has-load-macros;
+            has-load-macros: root.has-load-macros || root.has-ifs;
             can-extrude: root.can-extrude;
             filament-back: !root.resume-needs-filament;
-            unload => { root.run-gcode("UNLOAD_FILAMENT"); }
-            load => { root.run-gcode("LOAD_FILAMENT"); }
+            unload => { if (root.has-ifs) { root.runout = false; root.screen = "ifs"; } else { root.run-gcode("UNLOAD_FILAMENT"); } }
+            load => { if (root.has-ifs) { root.runout = false; root.screen = "ifs"; } else { root.run-gcode("LOAD_FILAMENT"); } }
             purge => { if (!root.extrude-busy) { root.extrude(25, 5, 0); } }
             cancel => { root.overlay = "cancel-print"; }
             resume => { root.resume-print(); }
         }
         if root.ready && root.screen == "home" && root.busy && !root.runout: PrintingScreen {
+            has-ifs: root.has-ifs;
+            ifs-slots: root.ifs-slots;
+            ifs-online: root.ifs-online;
+            ifs-external: root.ifs-external-active || (root.ifs-external-next && !root.busy);
+            ifs-busy: root.ifs-hardware-busy || root.extrude-busy || root.resume-busy;
+            open-ifs(index) => { if (index >= 0) { root.ifs-selected = index; } root.screen = index == -2 ? "ifs-external" : "ifs"; }
             operation-busy: root.extrude-busy || root.resume-busy;
             filename: root.filename;
             thumb: root.print-thumb;
@@ -1623,6 +1706,12 @@ export component AppWindow inherits Window {
             again => { root.start-print(root.filename); root.done-dismissed = true; }
         }
         if root.ready && root.screen == "home" && !root.busy && !(root.print-state == "complete" && !root.done-dismissed): HomeScreen {
+            has-ifs: root.has-ifs;
+            ifs-slots: root.ifs-slots;
+            ifs-online: root.ifs-online;
+            ifs-external: root.ifs-external-active || (root.ifs-external-next && !root.busy);
+            ifs-busy: root.ifs-hardware-busy || root.extrude-busy || root.resume-busy;
+            open-ifs(index) => { if (index >= 0) { root.ifs-selected = index; } root.screen = index == -2 ? "ifs-external" : "ifs"; }
             nozzle: root.extruder-temp;
             nozzle-target: root.extruder-target;
             bed: root.bed-temp;
@@ -1645,7 +1734,7 @@ export component AppWindow inherits Window {
                 if (target == "files") { root.files-scroll = 0; root.refresh-files(); root.screen = "files"; }
                 if (target == "heating" || target == "heating-bed") { root.heating-heater = target == "heating-bed" ? 1 : 0; root.screen = "heating"; }
                 // The filament wizard comes later in this wave; until then, the Extruder.
-                if (target == "filament") { root.filament-step = 1; root.screen = "filament"; }
+                if (target == "filament") { root.filament-step = 1; root.screen = root.has-ifs ? "ifs" : "filament"; }
             }
         }
         if root.ready && root.screen == "files": FilesScreen {
@@ -1779,6 +1868,7 @@ export component AppWindow inherits Window {
         title: root.prompt-title;
         text: root.prompt-text;
         buttons: root.prompt-buttons;
+            palette: root.prompt-palette; body-count: root.prompt-body-count; footer-count: root.prompt-footer-count;
         hold-stop: root.set-hold-stop;
         emergency-stop => { root.emergency-stop(); }
         pressed(gcode) => { root.run-gcode(gcode); }
@@ -1826,6 +1916,13 @@ export component AppWindow inherits Window {
             else if (gcode == "check") { root.operation-stage = "preparing"; root.check-operation(); }
             else { root.operation-stage = ""; }
         }
+    }
+    if root.overlay == "ifs-mark-loaded": Dialog {
+        title: @tr("Filament is already loaded?");
+        message: @tr("Tell Z-Mod that slot {} is in the extruder. This only updates the slot number; the motors will not move.",root.ifs-edit-slot);
+        confirm-text: @tr("Use slot {}",root.ifs-edit-slot);
+        confirmed => { root.overlay = ""; root.ifs-action("mark-loaded",root.ifs-edit-slot,""); }
+        cancelled => { root.overlay = ""; }
     }
     if root.overlay == "cancel-print": StopDialog {
         title: @tr("Stop the print?");

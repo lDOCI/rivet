@@ -15,6 +15,7 @@ model = { path = "crates/model" }
 fbdev-platform = { path = "crates/fbdev-platform" }
 
 anyhow = "1"
+portable-atomic = "1.15"
 slint = { version = "1.18", default-features = false, features = ["std", "compat-1-2"] }
 slint-build = "1.18"
 thiserror = "2"
@@ -41,3 +42,6 @@ opt-level = "s"
 lto = true
 codegen-units = 1
 strip = true
+
+[patch.crates-io]
+fontique = { path = "../vendor/fontique-0.11.1" }

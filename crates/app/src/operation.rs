@@ -5,6 +5,7 @@ pub enum Kind {
     Unload,
     Purge,
     Resume,
+    Configure,
 }
 
 impl Kind {
@@ -14,6 +15,7 @@ impl Kind {
             Self::Unload => "unload",
             Self::Purge => "purge",
             Self::Resume => "resume",
+            Self::Configure => "configure",
         }
     }
 }
@@ -30,9 +32,26 @@ pub fn macro_kind(script: &str) -> Option<Kind> {
             .to_ascii_uppercase()
             .as_str()
         {
-            "LOAD_FILAMENT" => Some(Kind::Load),
-            "UNLOAD_FILAMENT" => Some(Kind::Unload),
-            "PURGE_FILAMENT" => Some(Kind::Purge),
+            "LOAD_FILAMENT" | "CHANGE_TOOL" | "INSERT_PRUTOK_IFS" => Some(Kind::Load),
+            "IN_ZCOLOR" => Some(
+                if line
+                    .split_whitespace()
+                    .any(|p| p.eq_ignore_ascii_case("NAPR=1"))
+                {
+                    Kind::Unload
+                } else {
+                    Kind::Load
+                },
+            ),
+            "UNLOAD_FILAMENT"
+            | "TOOL_UNLOAD"
+            | "LANE_UNLOAD"
+            | "REMOVE_PRUTOK_IFS"
+            | "IFS_REMOVE_PRUTOK"
+            | "_IFS_REMOVE_PRUTOK"
+            | "IFS_REMOVE_CURRENT_PRUTOK"
+            | "_IFS_REMOVE_CURRENT_PRUTOK" => Some(Kind::Unload),
+            "PURGE_FILAMENT" | "PURGE_PRUTOK_IFS" => Some(Kind::Purge),
             "RESUME" | "_INTERACTIVE_LOAD_END" => Some(Kind::Resume),
             _ => None,
         }
@@ -94,6 +113,9 @@ mod tests {
             "UNLOAD_FILAMENT",
             "unload_filament T=0",
             "RESPOND TYPE=command MSG=action:prompt_end\nUNLOAD_FILAMENT",
+            "_IFS_REMOVE_CURRENT_PRUTOK",
+            "IFS_REMOVE_CURRENT_PRUTOK TEMP=250",
+            "IFS_REMOVE_PRUTOK PRUTOK=3",
         ] {
             let mut gate = Gate::default();
             assert!(gate.begin(macro_kind(script).unwrap()));
@@ -107,6 +129,19 @@ mod tests {
         }
         assert_eq!(macro_kind("LOAD_MATERIAL"), None);
         assert_eq!(macro_kind("; UNLOAD_FILAMENT\nM104 S250"), None);
+    }
+
+    #[test]
+    fn zmod_dialog_unload_commands_use_both_the_gate_and_ifs_status_guard() {
+        for script in [
+            "_IFS_REMOVE_CURRENT_PRUTOK",
+            "IFS_REMOVE_CURRENT_PRUTOK TEMP=250",
+            "IFS_REMOVE_PRUTOK PRUTOK=3",
+            "_IFS_REMOVE_PRUTOK PRUTOK=3",
+        ] {
+            assert_eq!(macro_kind(script), Some(Kind::Unload));
+            assert!(crate::ifs::is_motion(script));
+        }
     }
 
     #[test]

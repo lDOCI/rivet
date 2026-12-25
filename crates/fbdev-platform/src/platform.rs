@@ -386,6 +386,10 @@ impl FbPlatform {
         let (percent, asks) = crate::screen::brightness_asks();
         if asks != self.brightness_seen.replace(asks) && percent > 0 {
             let on = !self.asleep.get();
+            let software = self.backlight.borrow().software_dimming();
+            self.framebuffer
+                .borrow_mut()
+                .set_software_brightness(if software { percent } else { 100 });
             self.backlight.borrow_mut().set_percent(percent, on);
         }
         // Asked to go dark now (RIVET_SCREEN ACTION=OFF): even while printing,

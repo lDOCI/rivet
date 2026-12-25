@@ -7,6 +7,8 @@ import { Icon } from "../kit/controls.slint";
 import { Gauge } from "../kit/gauge.slint";
 import { Format } from "../kit/format.slint";
 import { Thumb } from "../kit/thumb.slint";
+import { IfsSummary } from "../kit/ifs-summary.slint";
+import { IfsSlot } from "ifs.slint";
 
 component HeaterRow inherits Rectangle {
     in property <string> name;
@@ -33,6 +35,7 @@ component HeaterRow inherits Rectangle {
                 text: root.target > 0 ? round(root.current) + "° / " + round(root.target) + "°" : @tr("not heating");
                 color: root.target > 0 ? Tokens.text-2 : Tokens.text-dim;
                 font-size: root.target > 0 ? (Tokens.readable ? 20px : 17px) : Tokens.caption;
+                wrap: Tokens.readable ? word-wrap : no-wrap;
             }
         }
     }
@@ -61,6 +64,12 @@ export component HomeScreen inherits VerticalLayout {
     // Loaded filament; empty when Rivet does not know it (no Spoolman, wizard not used).
     in property <string> material;
     in property <color> material-color;
+    in property <bool> has-ifs;
+    in property <[IfsSlot]> ifs-slots;
+    in property <bool> ifs-online;
+    in property <bool> ifs-busy;
+    in property <bool> ifs-external;
+    callback open-ifs(int);
     callback open(string);
     callback print-again;
     padding: Tokens.pad;
@@ -219,7 +228,18 @@ export component HomeScreen inherits VerticalLayout {
             }
             files := TouchArea { clicked => { root.open("files"); } }
         }
-        if root.material != "": Rectangle {
+        if root.has-ifs: IfsSummary {
+            preferred-width: 0px;
+            min-width: 0px;
+            horizontal-stretch: 1;
+            height: 100px;
+            slots: root.ifs-slots;
+            online: root.ifs-online;
+            busy: root.ifs-busy;
+                external: root.ifs-external;
+            open(index) => { root.open-ifs(index); }
+        }
+        if !root.has-ifs && root.material != "": Rectangle {
             preferred-width: 0px;
             min-width: 0px;
             horizontal-stretch: 1;

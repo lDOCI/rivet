@@ -9,6 +9,7 @@ export global Glide {
 
 export component ScrollList inherits Rectangle {
     in property <length> spacing: Tokens.gap-s;
+    in property <length> bottom-padding: Tokens.pad;
     // Where the list is scrolled to (0 or negative); bind it to keep the place
     // when the screen is left and opened again.
     in-out property <length> scroll-y <=> flick.content-y;
@@ -27,7 +28,7 @@ export component ScrollList inherits Rectangle {
             // A list never stretches its rows to fill the height.
             alignment: start;
             spacing: root.spacing;
-            padding-bottom: Tokens.pad;
+            padding-bottom: root.bottom-padding;
             @children
         }
     }

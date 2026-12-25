@@ -39,16 +39,16 @@ struct AbsInfo {
     resolution: i32,
 }
 
-const IOC_READ: u32 = 2;
-
-const fn ioc_read(nr: u32, size: usize) -> u32 {
-    (IOC_READ << 30) | ((size as u32) << 16) | ((b'E' as u32) << 8) | nr
-}
-
 fn eviocgname(fd: RawFd) -> String {
     let mut buf = [0u8; 128];
     // SAFETY: buffer length matches the size encoded in the request.
-    let n = unsafe { libc::ioctl(fd, ioc_read(0x06, buf.len()) as _, buf.as_mut_ptr()) };
+    let n = unsafe {
+        libc::ioctl(
+            fd,
+            libc::_IOR::<[u8; 128]>(b'E' as u32, 0x06),
+            buf.as_mut_ptr(),
+        )
+    };
     if n <= 0 {
         return String::new();
     }
@@ -63,7 +63,7 @@ fn abs_bits(fd: RawFd) -> u64 {
     let n = unsafe {
         libc::ioctl(
             fd,
-            ioc_read(0x20 + EV_ABS as u32, bits.len()) as _,
+            libc::_IOR::<[u8; 8]>(b'E' as u32, 0x20 + EV_ABS as u32),
             bits.as_mut_ptr(),
         )
     };
@@ -79,7 +79,7 @@ fn abs_range(fd: RawFd, axis: u16) -> Option<AxisRange> {
     let r = unsafe {
         libc::ioctl(
             fd,
-            ioc_read(0x40 + axis as u32, std::mem::size_of::<AbsInfo>()) as _,
+            libc::_IOR::<AbsInfo>(b'E' as u32, 0x40 + axis as u32),
             &mut info,
         )
     };
