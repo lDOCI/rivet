@@ -3,7 +3,7 @@ import { Header, PrimaryButton, SecondaryButton } from "../kit/controls.slint";
 import { ScrollList } from "../kit/scroll.slint";
 
 export struct IfsSlot {
-    id: int, material: string, color: color, dark-ink: bool,
+    id: int, material: string, summary: string, color: color, dark-ink: bool,
     present: bool, known: bool, active: bool, tools: string, spool-id: int,
 }
 component SettingButton inherits Rectangle {
@@ -46,7 +46,7 @@ export component IfsScreen inherits VerticalLayout {
     callback check;
     padding: Tokens.pad;
     spacing: 10px;
-    property <IfsSlot> slot: root.slots.length > root.selected && root.selected >= 0 ? root.slots[root.selected] : { id: 0, material: "?", color: #66707b, dark-ink: false, present: false, known: false, active: false, tools: "", spool-id: 0 };
+    property <IfsSlot> slot: root.slots.length > root.selected && root.selected >= 0 ? root.slots[root.selected] : { id: 0, material: "?", summary: "?", color: #66707b, dark-ink: false, present: false, known: false, active: false, tools: "", spool-id: 0 };
     property <bool> can-edit: root.online && !root.native && root.ready && !root.busy && !root.hardware-busy && root.error == "" && (root.print-state == "standby" || root.print-state == "complete" || root.print-state == "cancelled" || root.print-state == "paused") && root.slot.id > 0;
     property <string> message: root.error != "" ? root.error
                     : root.native ? @tr("Native screen mode: IFS is read-only here. IFS control requires DISPLAY_OFF.")

@@ -44,3 +44,32 @@ fn only_installed_ad5x_sensors_and_ifs_objects_are_subscribed() {
     let ordinary = subscription_for(&[]);
     assert!(ordinary["objects"].get("zmod_ifs").is_none());
 }
+
+#[test]
+fn print_switches_slot_only_after_the_sensor_and_tool_agree() {
+    let mut state = PrinterState::default();
+    let mut initial: Value =
+        serde_json::from_str(include_str!("fixtures/ad5x/ifs-status.json")).unwrap();
+    initial["print_stats"] = json!({"state":"printing"});
+    state.apply_status(initial);
+    let active = |s: &PrinterState| {
+        s.snapshot()
+            .ifs
+            .slots
+            .iter()
+            .filter(|x| x.active)
+            .map(|x| x.id)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(active(&state), [3]);
+    state.apply_status(json!({"zmod_color":{"extruder_sensor":false, "active_tool_id":-1}}));
+    assert!(active(&state).is_empty());
+    state.apply_status(json!({"zmod_color":{"channel":2, "active_tool_id":1}}));
+    assert!(active(&state).is_empty());
+    state.apply_status(json!({"zmod_color":{"extruder_sensor":true}}));
+    assert_eq!(active(&state), [2]);
+    state.apply_status(json!({"zmod_color":{"active_tool_id":0, "channel":1}}));
+    assert_eq!(active(&state), [1]);
+    state.apply_status(json!({"zmod_color":{"active_tool_id":-1}}));
+    assert!(active(&state).is_empty());
+}

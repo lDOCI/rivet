@@ -203,6 +203,18 @@ pub async fn inspect(client: &moonraker::Client) -> Result<(Status, String), moo
         .ok_or_else(|| error("Missing print state before IFS operation"))?;
     Ok((Status::from_status(&result["status"]), print_state.into()))
 }
+// Compact home label only. Preserve the exact material in details and commands.
+fn summary(material: &str) -> String {
+    if material.chars().count() > 4 {
+        if let Some((base, suffix)) = material.split_once('-') {
+            if !base.is_empty() && !suffix.is_empty() {
+                return format!("{base}\n-{suffix}");
+            }
+        }
+    }
+    material.to_owned()
+}
+
 pub fn show(ui: &crate::AppWindow, status: &Status) {
     ui.set_has_ifs(status.supported || status.detected);
     ui.set_ifs_head_present(status.extruder_present);
@@ -222,6 +234,7 @@ pub fn show(ui: &crate::AppWindow, status: &Status) {
             crate::IfsSlot {
                 id: s.id,
                 material: s.material.as_str().into(),
+                summary: summary(&s.material).into(),
                 color: slint::Color::from_rgb_u8(r, g, b),
                 dark_ink: u32::from(r) * 299 + u32::from(g) * 587 + u32::from(b) * 114 > 145_000,
                 present: s.present == Some(true),

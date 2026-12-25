@@ -214,19 +214,35 @@ fn show(ui: &AppWindow, name: &str) {
         ui.set_ifs_external_active(false);
         ui.set_ifs_start_busy(false);
     }
-    if matches!(name, "ifs-home" | "ifs-printing-home" | "ifs-external-home") {
+    if matches!(
+        name,
+        "ifs-home"
+            | "ifs-printing-home"
+            | "ifs-external-home"
+            | "ifs-home-abs-cf"
+            | "ifs-printing-petg-cf15"
+            | "ifs-home-petg-cf15"
+    ) {
         show(
             ui,
-            if name == "ifs-printing-home" {
+            if name.starts_with("ifs-printing-") {
                 "printing"
             } else {
                 "home"
             },
         );
-        let status = serde_json::from_str(include_str!(
+        let mut status: serde_json::Value = serde_json::from_str(include_str!(
             "../../model/tests/fixtures/ad5x/ifs-status.json"
         ))
         .unwrap();
+        if name.ends_with("cf15") || name.ends_with("abs-cf") {
+            let material = if name.ends_with("cf15") {
+                "PETG-CF15"
+            } else {
+                "ABS-CF"
+            };
+            status["zmod_color"]["slots"][2]["Material"] = material.into();
+        }
         rivet::ifs::show(ui, &model::ifs::Status::from_status(&status));
         ui.set_ifs_external_next(name == "ifs-external-home");
         return;

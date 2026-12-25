@@ -17,47 +17,98 @@ export component IfsSummary inherits Rectangle {
         Text { text: @tr("External spool"); color: Tokens.accent; font-size: Tokens.readable ? 22px : 20px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
         TouchArea { clicked => { root.open(-2); } }
     }
-    if !root.external: HorizontalLayout {
-        padding-left: 10px;
-        padding-right: 10px;
-        spacing: 8px;
-        Rectangle {
-            width: 36px;
-            accessible-role: button;
-            accessible-label: "IFS";
-            accessible-action-default => { root.open(-1); }
-            Text { text: "IFS"; color: !root.online ? Tokens.danger : root.busy ? Tokens.warn : Tokens.text;
-                font-size: Tokens.readable ? 21px : 18px; font-weight: 700;
-                horizontal-alignment: center; vertical-alignment: center; }
-            TouchArea { clicked => { root.open(-1); } }
+    property <bool> tall: root.height >= 90px;
+    if !root.external: Rectangle {
+        x: 10px; y: 0px;
+        width: root.tall ? parent.width - 20px : 38px;
+        height: root.tall ? 40px : parent.height;
+        accessible-role: button;
+        accessible-label: "IFS";
+        accessible-action-default => { root.open(-1); }
+        Text {
+            x: root.tall ? 7px : 0px;
+            width: root.tall ? 40px : parent.width;
+            height: parent.height;
+            text: "IFS";
+            color: !root.online ? Tokens.danger : root.busy ? Tokens.warn : Tokens.text;
+            font-size: Tokens.readable ? 21px : 18px; font-weight: 700;
+            horizontal-alignment: center; vertical-alignment: center;
         }
-        Flickable {
-            horizontal-stretch: 1;
-            content-width: max(self.width, root.slots.length * 42px);
-            content-height: self.height;
-            HorizontalLayout {
-                width: parent.content-width;
-                height: parent.height;
-                for slot[i] in root.slots: Rectangle {
-                    horizontal-stretch: 1;
-                    min-width: 42px;
-                    accessible-role: button;
-                    accessible-label: @tr("Slot {}", slot.id) + " " + slot.material;
-                    accessible-action-default => { root.open(i); }
+        for item in root.slots: Text {
+            visible: root.tall && root.online && item.active;
+            x: 52px; y: 0px;
+            width: parent.width - 60px;
+            height: parent.height;
+            text: @tr("In nozzle") + " · №" + item.id;
+            font-size: Tokens.readable ? 18px : 16px; font-weight: 700;
+            horizontal-alignment: right;
+            vertical-alignment: center; color: Tokens.accent; overflow: elide;
+        }
+        TouchArea { clicked => { root.open(-1); } }
+    }
+    if !root.external: Flickable {
+        x: root.tall ? 8px : 52px; y: root.tall ? 38px : 0px;
+        width: parent.width - self.x - 8px;
+        height: parent.height - self.y - (root.tall ? 6px : 0px);
+        content-width: max(self.width, root.slots.length * 44px + 60px);
+        content-height: self.height;
+        HorizontalLayout {
+            width: parent.content-width; height: parent.height;
+            for slot[i] in root.slots: Rectangle {
+                horizontal-stretch: 1;
+                property <bool> current: slot.active && root.online;
+                min-width: self.current ? 104px : 44px;
+                preferred-width: self.current ? 104px : 44px;
+                accessible-role: button;
+                accessible-label: @tr("Slot {}", slot.id) + " " + slot.material;
+                accessible-action-default => { root.open(i); }
+                if slot.active && root.online: Rectangle {
+                    width: parent.width - 2px; x: 1px;
+                    height: root.tall ? 50px : 46px;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: self.height / 2;
+                    background: Tokens.accent-soft;
+                    border-width: 2px; border-color: Tokens.accent;
+                    Text {
+                        x: 45px; width: parent.width - 52px; height: parent.height;
+                        text: slot.summary; color: Tokens.accent-hi;
+                        horizontal-alignment: center; vertical-alignment: center;
+                        font-size: slot.material.character-count > 4 ? (Tokens.readable ? 16px : 15px) : (Tokens.readable ? 18px : 16px);
+                        font-weight: 700; overflow: elide;
+                    }
+                }
+                reel := Rectangle {
+                    width: root.tall && !parent.current ? 48px : 44px; height: self.width;
+                    x: parent.current ? 3px : (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: self.width / 2;
+
+                    if slot.present || slot.active: Rectangle {
+                        x: 4px; y: 4px; width: parent.width - 8px; height: self.width;
+                        border-radius: self.width / 2;
+                        background: slot.color;
+                        border-width: 1px; border-color: #89929e;
+                    }
+                    if !slot.present && !slot.active: Rectangle {
+                        for k in 16: Rectangle {
+                            width: 3px; height: 3px; border-radius: 1.5px;
+                            x: reel.width / 2 - 1.5px + (reel.width / 2 - 6px) * cos(k * 22.5deg);
+                            y: reel.height / 2 - 1.5px + (reel.height / 2 - 6px) * sin(k * 22.5deg);
+                            background: Tokens.text-faint;
+                        }
+                    }
                     Rectangle {
-                        width: 38px; height: 38px;
-                        x: (parent.width - self.width) / 2;
-                        y: (parent.height - self.height) / 2;
-                        border-radius: 19px;
-                        background: slot.present || slot.active ? slot.color : slot.color.with-alpha(0.2);
-                        border-width: slot.active ? 3px : 1px;
-                        border-color: slot.active ? Tokens.accent : Tokens.line;
-                        Text { text: "" + slot.id; font-size: Tokens.readable ? 21px : 19px; font-weight: 800;
-                            color: !slot.present && !slot.active ? Tokens.text-2 : slot.dark-ink ? #0b0d10 : #ffffff;
+                        width: root.tall ? 28px : 25px; height: self.width;
+                        x: (parent.width - self.width) / 2; y: self.x;
+                        border-radius: self.width / 2; background: Tokens.surface-1;
+                        border-width: 1px; border-color: Tokens.line;
+                        Text { text: slot.known || slot.active ? "" + slot.id : "?";
+                            color: slot.active && root.online ? Tokens.accent : Tokens.text;
+                            font-size: Tokens.readable ? 19px : 17px; font-weight: 800;
                             horizontal-alignment: center; vertical-alignment: center; }
                     }
-                    TouchArea { clicked => { root.open(i); } }
                 }
+                TouchArea { clicked => { root.open(i); } }
             }
         }
     }
