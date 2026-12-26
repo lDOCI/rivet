@@ -5,13 +5,13 @@ What is done, what comes next. [Русский — ниже.](#план)
 ## 0.1 alpha — now
 
 The Adventurer 5M / 5M Pro on Klipper Mod: all screens, USB and ssh installers, updates through
-Moonraker with roll-back, ready for Z-Mod. See [CHANGELOG.md](CHANGELOG.md).
+Moonraker with roll-back, and Z-Mod support. AD5X support on Z-Mod includes IFS and is experimental. See [CHANGELOG.md](CHANGELOG.md).
 
 ## Beta
 
 - Ten real prints in a row without the screen failing or disturbing the print; processor and memory
   measured during a print.
-- Z-Mod: checked on a printer once Z-Mod offers Rivet.
+- Verify Z-Mod installation, updates and multicolour prints on a physical AD5X.
 - What alpha testers report.
 - Several printers on one screen.
 - Fine Z adjustment on a test layer; pressure advance tower (both need a test print file).
@@ -19,8 +19,6 @@ Moonraker with roll-back, ready for Z-Mod. See [CHANGELOG.md](CHANGELOG.md).
 
 ## Later
 
-- **Adventurer 5X**: a MIPS processor (Rust supports it, but not as a regular target) and the
-  4-colour IFS.
 - Other Klipper printers and screen sizes other than 800×480.
 - Forge-X.
 - Live camera picture on the screen, if the processor allows it.
@@ -48,20 +46,18 @@ Moonraker with roll-back, ready for Z-Mod. See [CHANGELOG.md](CHANGELOG.md).
 ## План
 
 **0.1 alpha — сейчас.** Adventurer 5M / 5M Pro на Klipper Mod: все экраны, установка с флешки и по
-ssh, обновления через Moonraker с откатом, готовность для Z-Mod.
+ssh, обновления через Moonraker с откатом, поддержка Z-Mod. На AD5X с Z-Mod доступна экспериментальная поддержка IFS.
 
 **Бета.**
 - Десять настоящих печатей подряд без сбоев экрана и без влияния на печать; замер процессора и
   памяти во время печати.
-- Z-Mod: проверка на принтере, когда Z-Mod добавит Rivet.
+- Проверить установку через Z-Mod, обновление и многоцветную печать на AD5X.
 - То, что найдут тестеры альфы.
 - Несколько принтеров на одном экране.
 - Точная подстройка Z на тестовом слое; башня pressure advance (обеим нужен тестовый файл).
 - Коррекция перекоса на экране карты стола, если она настроена у принтера.
 
 **Позже.**
-- **Adventurer 5X**: процессор MIPS (Rust его поддерживает, но не как обычную цель сборки) и IFS
-  на 4 цвета.
 - Другие принтеры на Klipper и экраны не 800×480.
 - Forge-X.
 - Живая картинка с камеры на экране, если позволит процессор.

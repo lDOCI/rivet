@@ -1,13 +1,17 @@
 # Install, update, remove
 
-For the Flashforge Adventurer 5M / 5M Pro with [Klipper Mod](https://github.com/xblax/flashforge_ad5m_klipper_mod).
 [Русская версия](install.ru.md).
 
-On **Z-Mod** Rivet is one of Z-Mod's screens, like HelixScreen: see [On Z-Mod](#on-z-mod) below; the
-USB and ssh installers are for Klipper Mod and refuse to run on Z-Mod. **Forge-X** and the stock
-firmware are not supported.
+On AD5X, use [Z-Mod](#on-z-mod). AD5M and AD5M Pro support both Z-Mod and
+[Klipper Mod](https://github.com/xblax/flashforge_ad5m_klipper_mod).
+The USB and SSH installers are for Klipper Mod only.
+Forge-X and stock firmware are unsupported.
 
 ## On Z-Mod
+
+AD5X requires **Rivet v0.1.22-alpha or later**. Earlier versions run only
+on AD5M and AD5M Pro. If Rivet is missing from the plugin list, update Z-Mod
+and reopen the list.
 
 1. In Fluidd or Mainsail run the `PLUGINS` macro and tap **RIVET**, then
    **Save (Moonraker restart)**.
@@ -22,13 +26,12 @@ firmware are not supported.
 
    ![rivet v0.0.1 -> v0.1.2-alpha](screenshots/zmod-3-update.jpg)
 
-3. Run `DISPLAY_OFF` with `GUPPY=0`, `HELIX=0`, `RIVET=1` (`DISPLAY_OFF GUPPY=0 RIVET=1` in the
-   console). The printer restarts with Rivet.
+3. Run `DISPLAY_OFF GUPPY=0 HELIX=0 RIVET=1` in the console. The printer restarts with Rivet.
 
    ![DISPLAY_OFF: RIVET=1](screenshots/zmod-4-display-off.jpg)
 
-Updates come the same way, in the list of updates, or on the screen in Settings › Updates. Back to
-GuppyScreen: `DISPLAY_OFF GUPPY=1`. Rivet's settings and logs are in `mod_data` (`rivet.toml`,
+Updates come the same way, in the list of updates, or on the screen in Settings › Updates. Use
+`DISPLAY_OFF GUPPY=1` to return to GuppyScreen or `DISPLAY_ON` for the stock screen. Rivet's settings and logs are in `mod_data` (`rivet.toml`,
 `log/rivet.log`).
 
 ## From a USB stick

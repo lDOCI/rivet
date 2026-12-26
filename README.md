@@ -1,8 +1,8 @@
 # Rivet
 
-A touch screen for Klipper printers, made for the **Flashforge Adventurer 5M and 5M Pro**.
-It replaces the screen that comes with [Klipper Mod](https://github.com/xblax/flashforge_ad5m_klipper_mod)
-(GuppyScreen) and talks to Klipper through Moonraker, like Fluidd and Mainsail do.
+A touch interface for **Flashforge Adventurer 5M, 5M Pro and AD5X**.
+Rivet runs on [Klipper Mod](https://github.com/xblax/flashforge_ad5m_klipper_mod)
+and Z-Mod on the 5M and 5M Pro. AD5X support on Z-Mod includes IFS and is experimental.
 
 [Русская версия](README.ru.md)
 
@@ -21,8 +21,8 @@ It replaces the screen that comes with [Klipper Mod](https://github.com/xblax/fl
 | Adventurer 5M / 5M Pro | Klipper Mod | **supported**: install from a USB stick or over ssh |
 | Adventurer 5M / 5M Pro | Z-Mod | **supported**: one of Z-Mod's screens, like HelixScreen ([how](docs/install.md#on-z-mod)) |
 | Adventurer 5M / 5M Pro | Forge-X, stock firmware | not supported |
-| Adventurer 5X | any | planned: a different processor (MIPS) and the 4-colour IFS |
-| Other Klipper printers | — | later. Nothing in Rivet is tied to the AD5M except the installer; the screen size is fixed at 800×480 for now |
+| AD5X | Z-Mod | **experimental** since v0.1.22-alpha, with IFS and external spool controls ([installation](docs/install.md#on-z-mod)) |
+| Other Klipper printers | — | later. The interface currently requires an 800×480 screen |
 
 ## What it does
 
@@ -52,7 +52,7 @@ input shaper screen; no Spoolman, no spools.
 
 ## What is different
 
-- **Small.** One program of 14 MB with nothing to install next to it. On the AD5M Pro it
+- **Small.** On the AD5M Pro it
   uses about 9–12 MB of memory while idle and under 1 % of the processor, so it leaves the
   printer's 128 MB to Klipper and Moonraker.
 - **Made for a finger on this panel.** The AD5M has a resistive touch panel. A tap that lands
@@ -71,8 +71,9 @@ input shaper screen; no Spoolman, no spools.
 
 ## Install
 
-On Klipper Mod. Details, the ssh way and what exactly changes on the printer:
-[docs/install.md](docs/install.md).
+**On Z-Mod (5M, 5M Pro and AD5X)** follow the [Z-Mod instructions](docs/install.md#on-z-mod). No USB stick is needed.
+
+**Klipper Mod (5M and 5M Pro)** supports installation from a USB stick. See the [installation guide](docs/install.md) for SSH instructions.
 
 1. Download `rivet-<version>-usb.zip` from the [latest release](https://github.com/lDOCI/rivet/releases/latest).
 2. Unpack it onto a FAT32 USB stick, so that `flashforge_init.sh` and the `rivet` folder are at the top.

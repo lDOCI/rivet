@@ -1,8 +1,8 @@
 # Rivet
 
-Сенсорный экран для принтеров на Klipper, сделанный для **Flashforge Adventurer 5M и 5M Pro**.
-Заменяет экран, который идёт с [Klipper Mod](https://github.com/xblax/flashforge_ad5m_klipper_mod)
-(GuppyScreen), и работает с Klipper через Moonraker, как Fluidd и Mainsail.
+Сенсорный интерфейс для **Flashforge Adventurer 5M, 5M Pro и AD5X**.
+На 5M и 5M Pro Rivet работает с [Klipper Mod](https://github.com/xblax/flashforge_ad5m_klipper_mod)
+и Z-Mod. На AD5X доступна экспериментальная поддержка Z-Mod и IFS.
 
 [English version](README.md)
 
@@ -21,8 +21,8 @@
 | Adventurer 5M / 5M Pro | Klipper Mod | **поддерживается**: установка с флешки или по ssh |
 | Adventurer 5M / 5M Pro | Z-Mod | **поддерживается**: один из экранов Z-Mod, как HelixScreen ([как поставить](docs/install.ru.md#на-z-mod)) |
 | Adventurer 5M / 5M Pro | Forge-X, стоковая прошивка | не поддерживается |
-| Adventurer 5X | любая | в планах: другой процессор (MIPS) и система IFS на 4 цвета |
-| Другие принтеры на Klipper | — | позже. К AD5M в Rivet привязан только установщик; размер экрана пока жёстко 800×480 |
+| AD5X | Z-Mod | **экспериментально** с v0.1.22-alpha, управление IFS и внешней катушкой ([как поставить](docs/install.ru.md#на-z-mod)) |
+| Другие принтеры на Klipper | — | позже. Сейчас интерфейс рассчитан на экран 800×480 |
 
 ## Что умеет
 
@@ -52,7 +52,7 @@ HelixScreen:
 
 ## Чем отличается
 
-- **Лёгкий.** Одна программа на 14 МБ, ставить рядом ничего не нужно. На AD5M Pro в простое
+- **Лёгкий.** На AD5M Pro в простое
   занимает около 9–12 МБ памяти и меньше 1 % процессора, остальные 128 МБ остаются Klipper и
   Moonraker.
 - **Сделан под палец на этой панели.** У AD5M резистивный тач. Касание чуть мимо кнопки
@@ -71,8 +71,9 @@ HelixScreen:
 
 ## Установка
 
-На Klipper Mod. Подробно, способ через ssh и что именно меняется на принтере —
-[docs/install.ru.md](docs/install.ru.md).
+**На Z-Mod (5M, 5M Pro и AD5X)** следуйте [инструкции для Z-Mod](docs/install.ru.md#на-z-mod). Флешка не нужна.
+
+На **Klipper Mod (5M и 5M Pro)** установите Rivet с флешки. [Инструкция](docs/install.ru.md) также описывает установку Rivet по SSH.
 
 1. Скачайте `rivet-<версия>-usb.zip` из [последнего релиза](https://github.com/lDOCI/rivet/releases/latest).
 2. Распакуйте на флешку FAT32 так, чтобы `flashforge_init.sh` и папка `rivet` лежали в корне.
