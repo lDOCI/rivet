@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a single update asset. Keep the historical name for existing clients."""
+"""Build a single update asset. The transition release uses an old filename but advertises the next one."""
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -8,7 +8,7 @@ import sys
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 TOOLS = Path(__file__).resolve().parent
-ASSET = "rivet-ad5m.zip"
+ASSET = "rivet-ff.zip"
 
 
 def build(parts, version, output):

@@ -9,16 +9,17 @@ what it needs to know. Questions: [open an issue](https://github.com/lDOCI/rivet
 
 ## Short version
 
-1. Let Moonraker's update manager fetch `rivet-ad5m.zip` from the latest GitHub release of
+1. Let Moonraker's update manager fetch `rivet-ff.zip` from the latest GitHub release of
    `lDOCI/rivet` into a folder of your choice (`type: web`).
 2. Start and stop the screen with the `S80rivet` script that comes inside the zip.
 3. Stop your other screens before starting it, and never run two at once.
 
 ## The release
 
-Every release of [lDOCI/rivet](https://github.com/lDOCI/rivet/releases) has, **first**, an asset
-named exactly `rivet-ad5m.zip`. The name does not change between releases. Releases are never
-marked as pre-releases, so `channel: stable` (GitHub's "latest") sees every one of them.
+The first release after `v0.1.21-alpha` ships the universal ZIP as
+`rivet-ad5m.zip`. Its manifest requests `rivet-ff.zip` for the next update.
+Later releases publish only the new name. The universal archive must always be
+first for Klipper Mod and Z-Mod installations that skip the transition.
 
 Enable AD5X only once the latest archive declares `"target":"universal"` in
 `release_info.json`. Both models use the same filename. Earlier releases support
@@ -30,7 +31,7 @@ execution modes. After 35 seconds the UI removes the other CPU's payload.
 | `rivet`, `rivet-watchdog` | First-run selectors check SHA-256 and replace themselves with the native programs |
 | `*.arm`, `*.mips` | AD5M / Pro and AD5X payloads respectively |
 | `rivet.sha256` | its checksum, as `sha256sum` prints it |
-| `release_info.json` | `{"project_name": "rivet", "project_owner": "lDOCI", "version": "<tag>", "target": "universal", "asset_name": "rivet-ad5m.zip"}` |
+| `release_info.json` | `{"project_name": "rivet", "project_owner": "lDOCI", "version": "<tag>", "target": "universal", "asset_name": "rivet-ff.zip"}` |
 | `S80rivet` | start/stop script with a watchdog, works from whatever folder it is in |
 
 The other assets of a release (`rivet-<version>-usb.zip`, `…-usb-remove.zip`,
@@ -53,7 +54,7 @@ persistent_files:
 install; seed it with an old version so that the first refresh offers the real one:
 
 ```json
-{"project_name":"rivet","project_owner":"lDOCI","version":"v0.0.1","asset_name":"rivet-ad5m.zip"}
+{"project_name":"rivet","project_owner":"lDOCI","version":"v0.0.1","asset_name":"rivet-ff.zip"}
 ```
 
 `persistent_files` keeps the watchdog's state across updates: `rivet.good` is the last version

@@ -1,18 +1,20 @@
-//! Check the exact platform asset; Moonraker can fall back to the first ZIP.
+//! Only probe the universal update. Older ARM-only archives are unsafe for AD5X.
 use serde_json::Value;
 
 pub fn asset(arch: &str) -> Option<&'static str> {
     match arch {
-        "arm" | "mips" => Some("rivet-ad5m.zip"),
+        "arm" | "mips" => Some("rivet-ff.zip"),
         _ => None,
     }
 }
 fn request(manifest: &Value, updater: &Value, arch: &str) -> Option<String> {
     let expected = asset(arch)?;
-    if manifest["asset_name"].as_str() != Some(expected)
-        || !manifest["project_owner"]
-            .as_str()?
-            .eq_ignore_ascii_case("lDOCI")
+    if !matches!(
+        manifest["asset_name"].as_str(),
+        Some("rivet-ff.zip" | "rivet-ad5m.zip")
+    ) || !manifest["project_owner"]
+        .as_str()?
+        .eq_ignore_ascii_case("lDOCI")
         || manifest["project_name"].as_str() != Some("rivet")
         || updater["is_valid"].as_bool() == Some(false)
         || updater["warnings"]
@@ -88,22 +90,31 @@ mod tests {
     use serde_json::json;
     #[test]
     fn mips_update_enables_itself_when_the_matching_asset_appears() {
-        let manifest = json!({"project_owner":"lDOCI","project_name":"rivet","asset_name":"rivet-ad5m.zip","target":"universal"});
-        let updater = json!({"is_valid":true,"remote_version":"v0.1.22-alpha","owner":"lDOCI","repo_name":"rivet"});
+        let manifest = json!({"project_owner":"lDOCI","project_name":"rivet","asset_name":"rivet-ff.zip","target":"universal"});
+        let updater = json!({"is_valid":true,"remote_version":"v0.1.23-alpha","owner":"lDOCI","repo_name":"rivet"});
         assert!(!compatible(&manifest, &updater, "mips", |_| false));
         assert!(compatible(&manifest, &updater, "mips", |url| url
-            .ends_with("/v0.1.22-alpha/rivet-ad5m.zip")));
+            .ends_with("/v0.1.23-alpha/rivet-ff.zip")));
         assert!(compatible(&manifest, &updater, "arm", |_| true));
         let arm =
-            json!({"project_owner":"lDOCI","project_name":"rivet","asset_name":"rivet-ad5m.zip"});
+            json!({"project_owner":"lDOCI","project_name":"rivet","asset_name":"rivet-ff.zip"});
         assert!(compatible(&arm, &updater, "arm", |_| true));
         assert!(!compatible(&arm, &updater, "mips", |_| panic!(
             "must not probe the ARM asset for MIPS"
         )));
     }
     #[test]
+    fn old_manifest_moves_to_the_universal_name() {
+        let old =
+            json!({"project_owner":"lDOCI","project_name":"rivet","asset_name":"rivet-ad5m.zip"});
+        let next = json!({"remote_version":"v0.1.23-alpha"});
+        assert!(compatible(&old, &next, "arm", |url| url.ends_with("/rivet-ff.zip")));
+        assert!(!compatible(&old, &next, "mips", |_| true));
+        assert!(!compatible(&old, &next, "x86_64", |_| true));
+    }
+    #[test]
     fn invalid_or_unknown_updaters_never_fall_back_to_another_archive() {
-        let manifest = json!({"project_owner":"lDOCI","project_name":"rivet","asset_name":"rivet-ad5m.zip","target":"universal"});
+        let manifest = json!({"project_owner":"lDOCI","project_name":"rivet","asset_name":"rivet-ff.zip","target":"universal"});
         for updater in [
             json!({"is_valid":false,"remote_version":"v9"}),
             json!({"remote_version":"../../other"}),

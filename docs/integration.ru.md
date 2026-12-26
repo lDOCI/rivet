@@ -10,16 +10,17 @@
 
 ## Коротко
 
-1. Пусть менеджер обновлений Moonraker скачивает `rivet-ad5m.zip` из последнего релиза
+1. Пусть менеджер обновлений Moonraker скачивает `rivet-ff.zip` из последнего релиза
    `lDOCI/rivet` на GitHub в выбранную вами папку (`type: web`).
 2. Запускайте и останавливайте экран скриптом `S80rivet`, который лежит в том же архиве.
 3. Перед запуском останавливайте другие экраны и никогда не запускайте два сразу.
 
 ## Релиз
 
-В каждом релизе [lDOCI/rivet](https://github.com/lDOCI/rivet/releases) **первым** идёт файл с
-именем ровно `rivet-ad5m.zip`. Имя от релиза к релизу не меняется. Релизы никогда не помечаются
-как pre-release, поэтому `channel: stable` (на GitHub это «latest») видит каждый из них.
+Первый релиз после `v0.1.21-alpha` отдаёт универсальный ZIP под старым именем
+`rivet-ad5m.zip`. Внутри уже указан `rivet-ff.zip` для следующего обновления.
+Затем используется только новое имя. Всегда загружайте универсальный архив первым,
+чтобы Klipper Mod и пропустившие переход установки Z-Mod получили его автоматически.
 
 Для AD5X включайте установку только после выхода универсальной версии. В её
 `release_info.json` указано `"target":"universal"`. Имя архива одинаковое для
@@ -32,7 +33,7 @@
 | `rivet`, `rivet-watchdog` | При первом запуске выбирают сборку по процессору, проверяют SHA-256 и заменяют себя соответствующей программой |
 | `*.arm`, `*.mips` | Программы для AD5M / Pro и AD5X соответственно |
 | `rivet.sha256` | её контрольная сумма в формате `sha256sum` |
-| `release_info.json` | `{"project_name": "rivet", "project_owner": "lDOCI", "version": "<tag>", "target": "universal", "asset_name": "rivet-ad5m.zip"}` |
+| `release_info.json` | `{"project_name": "rivet", "project_owner": "lDOCI", "version": "<tag>", "target": "universal", "asset_name": "rivet-ff.zip"}` |
 | `S80rivet` | скрипт запуска и остановки со сторожем; работает из любой папки, где лежит |
 
 Остальные файлы релиза (`rivet-<версия>-usb.zip`, `…-usb-remove.zip`, `…-installer.tar.gz`) —
@@ -55,7 +56,7 @@ persistent_files:
 со старой версией, тогда первая же проверка предложит настоящую:
 
 ```json
-{"project_name":"rivet","project_owner":"lDOCI","version":"v0.0.1","asset_name":"rivet-ad5m.zip"}
+{"project_name":"rivet","project_owner":"lDOCI","version":"v0.0.1","asset_name":"rivet-ff.zip"}
 ```
 
 `persistent_files` сохраняет состояние сторожа между обновлениями: `rivet.good` — последняя

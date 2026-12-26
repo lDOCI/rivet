@@ -166,9 +166,9 @@ jobs:
           path: staging
       - run: |
           python3 tools/package-universal.py staging ci dist
-          python3 tools/test-universal.py dist/rivet-ad5m.zip
+          python3 tools/test-universal.py dist/rivet-ff.zip
       - uses: actions/upload-artifact@v4
         with:
           name: rivet-universal
-          path: dist/rivet-ad5m.zip
+          path: dist/rivet-ff.zip
           retention-days: 3

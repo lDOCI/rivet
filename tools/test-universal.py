@@ -1,4 +1,6 @@
 """Simulate Moonraker replacing the directory, preserving the recovery copy."""
+import copy
+import runpy
 import hashlib
 import io
 import json
@@ -57,7 +59,6 @@ def previous(archive):
     data = io.BytesIO()
     with ZipFile(data, "w") as out:
         for name, body in files.items():
-            import copy
             out.writestr(copy.copy(archive.getinfo(name)), body)
     return ZipFile(data)
 
@@ -97,9 +98,27 @@ def test(archive, old, root, machine, cpu, other):
     assert (root / "rivet").read_bytes() == archive.read("rivet")
 
 
+def test_skipped_updates():
+    check = runpy.run_path(str(Path(__file__).with_name("check-release-assets.py")))["check"]
+    for tag, name in (("v0.1.22-alpha", "rivet-ad5m.zip"), ("v0.1.23-alpha", "rivet-ff.zip")):
+        def draft(names):
+            return dict(tag_name=tag, draft=True,
+                        assets=[dict(name=n, state="uploaded") for n in names])
+        check(draft([name, "usb.zip"]), tag)
+        for invalid in (["usb.zip", name], [], [name, "rivet-ad5x.zip"],
+                        [name, "rivet-ad5m.zip", "rivet-ff.zip"]):
+            try:
+                check(draft(invalid), tag)
+            except ValueError:
+                continue
+            raise AssertionError(invalid)
+    print("Bridge, skipped upgrade and first-asset rollback OK")
+
+
+test_skipped_updates()
 with tempfile.TemporaryDirectory() as work, ZipFile(sys.argv[1]) as archive:
     manifest = json.loads(archive.read("release_info.json"))
-    assert manifest["target"] == "universal" and manifest["asset_name"] == "rivet-ad5m.zip"
+    assert manifest["target"] == "universal" and manifest["asset_name"] == "rivet-ff.zip"
     old = previous(archive)
     test(archive, old, Path(work)/"5m", "armv7l", "arm", "mips")
     test(archive, old, Path(work)/"5x", "mips", "mips", "arm")
