@@ -157,6 +157,7 @@ supervise() {
 package_cpu=arm
 check_cpu() {
     case "$(uname -m):$package_cpu" in
+        arm*:universal|aarch64:universal|mips:universal|mipsel*:universal|mips32*:universal) ;;
         arm*:arm|aarch64:arm|mips*:mips) ;;
         *) echo "Rivet: incompatible package ($package_cpu) for $(uname -m)" >&2; return 1 ;;
     esac

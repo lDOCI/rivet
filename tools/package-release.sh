@@ -44,6 +44,9 @@ cp "$root/tools/install/S80rivet" "$work/zip/" && chmod 755 "$work/zip/S80rivet"
 rm -f "$out/rivet-ad5m.zip"
 (cd "$work/zip" && zip -qX "$out/rivet-ad5m.zip" rivet rivet.sha256 release_info.json S80rivet rivet-watchdog)
 
+# CI only needs the ARM input to package-universal.py.
+if [ "${3:-}" = --arm-only ]; then exit 0; fi
+
 # The USB installer's pictures, as raw framebuffer images.
 (cd "$root" && RIVET_FB_RAW=1 cargo run -q -p ui-snapshot -- "$work/pics" usb-installing usb-done usb-removed usb-error >/dev/null)
 mkdir -p "$work/usb/rivet" "$work/usb-remove/rivet"

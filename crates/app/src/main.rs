@@ -1,3 +1,5 @@
+#[cfg(all(feature = "fbdev", target_os = "linux"))]
+mod prune;
 #[cfg(all(feature = "fbdev", not(target_os = "linux")))]
 compile_error!("the `fbdev` backend is Linux-only: build it for the printer with `cargo printer`");
 
@@ -24,6 +26,8 @@ fn main() -> anyhow::Result<()> {
     fbdev_platform::touch_state::set_correction(rivet::touchcal::load());
 
     let ui = AppWindow::new()?;
+    #[cfg(all(feature = "fbdev", target_os = "linux"))]
+    prune::after_start();
     // --lang, RIVET_LANG, rivet.toml, then the system's LANG.
     let lang_arg = flag_value("--lang");
     let lang_env = std::env::var("RIVET_LANG").ok();

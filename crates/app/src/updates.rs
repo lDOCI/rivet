@@ -3,8 +3,7 @@ use serde_json::Value;
 
 pub fn asset(arch: &str) -> Option<&'static str> {
     match arch {
-        "arm" => Some("rivet-ad5m.zip"),
-        "mips" => Some("rivet-ad5x.zip"),
+        "arm" | "mips" => Some("rivet-ad5m.zip"),
         _ => None,
     }
 }
@@ -22,7 +21,7 @@ fn request(manifest: &Value, updater: &Value, arch: &str) -> Option<String> {
     {
         return None;
     }
-    if arch == "mips" && manifest["target"].as_str() != Some("mipsel-ad5x-linux-gnu") {
+    if arch == "mips" && manifest["target"].as_str() != Some("universal") {
         return None;
     }
     if updater["owner"]
@@ -89,12 +88,12 @@ mod tests {
     use serde_json::json;
     #[test]
     fn mips_update_enables_itself_when_the_matching_asset_appears() {
-        let manifest = json!({"project_owner":"lDOCI","project_name":"rivet","asset_name":"rivet-ad5x.zip","target":"mipsel-ad5x-linux-gnu"});
+        let manifest = json!({"project_owner":"lDOCI","project_name":"rivet","asset_name":"rivet-ad5m.zip","target":"universal"});
         let updater = json!({"is_valid":true,"remote_version":"v0.1.22-alpha","owner":"lDOCI","repo_name":"rivet"});
         assert!(!compatible(&manifest, &updater, "mips", |_| false));
         assert!(compatible(&manifest, &updater, "mips", |url| url
-            .ends_with("/v0.1.22-alpha/rivet-ad5x.zip")));
-        assert!(!compatible(&manifest, &updater, "arm", |_| true));
+            .ends_with("/v0.1.22-alpha/rivet-ad5m.zip")));
+        assert!(compatible(&manifest, &updater, "arm", |_| true));
         let arm =
             json!({"project_owner":"lDOCI","project_name":"rivet","asset_name":"rivet-ad5m.zip"});
         assert!(compatible(&arm, &updater, "arm", |_| true));
@@ -104,7 +103,7 @@ mod tests {
     }
     #[test]
     fn invalid_or_unknown_updaters_never_fall_back_to_another_archive() {
-        let manifest = json!({"project_owner":"lDOCI","project_name":"rivet","asset_name":"rivet-ad5x.zip","target":"mipsel-ad5x-linux-gnu"});
+        let manifest = json!({"project_owner":"lDOCI","project_name":"rivet","asset_name":"rivet-ad5m.zip","target":"universal"});
         for updater in [
             json!({"is_valid":false,"remote_version":"v9"}),
             json!({"remote_version":"../../other"}),

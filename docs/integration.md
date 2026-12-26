@@ -20,11 +20,17 @@ Every release of [lDOCI/rivet](https://github.com/lDOCI/rivet/releases) has, **f
 named exactly `rivet-ad5m.zip`. The name does not change between releases. Releases are never
 marked as pre-releases, so `channel: stable` (GitHub's "latest") sees every one of them.
 
+Enable AD5X only once the latest archive declares `"target":"universal"` in
+`release_info.json`. Both models use the same filename. Earlier releases support
+AD5M / Pro only. On AD5X roll back only to another universal build. Preserve ZIP
+execution modes. After 35 seconds the UI removes the other CPU's payload.
+
 | File in the zip | What |
 |---|---|
-| `rivet` | the program: static, `armv7-unknown-linux-musleabihf`, no shared libraries, fonts and translations inside |
+| `rivet`, `rivet-watchdog` | First-run selectors check SHA-256 and replace themselves with the native programs |
+| `*.arm`, `*.mips` | AD5M / Pro and AD5X payloads respectively |
 | `rivet.sha256` | its checksum, as `sha256sum` prints it |
-| `release_info.json` | `{"project_name": "rivet", "project_owner": "lDOCI", "version": "v0.1.0-alpha", "asset_name": "rivet-ad5m.zip"}` |
+| `release_info.json` | `{"project_name": "rivet", "project_owner": "lDOCI", "version": "<tag>", "target": "universal", "asset_name": "rivet-ad5m.zip"}` |
 | `S80rivet` | start/stop script with a watchdog, works from whatever folder it is in |
 
 The other assets of a release (`rivet-<version>-usb.zip`, `…-usb-remove.zip`,

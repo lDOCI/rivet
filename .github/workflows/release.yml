@@ -7,7 +7,7 @@ name: Release
 #                                     manager (type web) unpacks: Klipper Mod takes
 #                                     the first asset, Z-Mod the one release_info.json
 #                                     names (asset_name); keep the name
-#   rivet-ad5x.zip                    exact asset for Z-Mod AD5X (MIPS)
+#   The first archive carries both ARM and MIPS. Single-CPU ZIPs stay in staging.
 #   rivet-<tag>-usb.zip               install from a USB stick (tools/usb)
 #   rivet-<tag>-usb-remove.zip        remove from a USB stick
 #   rivet-<tag>-installer.tar.gz      install over ssh from a computer
@@ -52,9 +52,11 @@ jobs:
 
       - name: package
         run: |
-          tools/package-release.sh "$GITHUB_REF_NAME" dist
-          tools/package-ad5x.sh "$GITHUB_REF_NAME" target/mipsel-ad5x-linux-gnu/release dist
-          python3 tools/check-printer-packages.py dist "$GITHUB_REF_NAME"
+          tools/package-release.sh "$GITHUB_REF_NAME" staging
+          tools/package-ad5x.sh "$GITHUB_REF_NAME" target/mipsel-ad5x-linux-gnu/release staging
+          python3 tools/package-universal.py staging "$GITHUB_REF_NAME" dist
+          mv staging/rivet-"$GITHUB_REF_NAME"-* dist/
+          python3 tools/test-universal.py dist/rivet-ad5m.zip
 
       - name: publish
         env:
@@ -66,7 +68,6 @@ jobs:
           # rivet-ad5m.zip goes up first: Klipper Mod's Moonraker installs a
           # release's first asset.
           gh release create "$TAG" dist/rivet-ad5m.zip --title "$TAG" --notes "$NOTES" --draft
-          gh release upload "$TAG" dist/rivet-ad5x.zip
           gh release upload "$TAG" "dist/rivet-$TAG-usb.zip" "dist/rivet-$TAG-usb-remove.zip" \
             "dist/rivet-$TAG-installer.tar.gz"
           # Older AD5M KlipperMod clients use the first REST asset.
@@ -76,7 +77,7 @@ jobs:
           release = json.load(sys.stdin)
           names = [a["name"] for a in release["assets"] if a["state"] == "uploaded"]
           if (not release["draft"] or len(names) != len(release["assets"])
-                  or names[:1] != ["rivet-ad5m.zip"] or "rivet-ad5x.zip" not in names):
+                  or names[:1] != ["rivet-ad5m.zip"] or "rivet-ad5x.zip" in names):
               sys.exit(f"Unsafe draft for printer updates: {names}")
           '
           gh release edit "$TAG" --draft=false --latest
