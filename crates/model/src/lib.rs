@@ -2289,8 +2289,11 @@ impl PrinterState {
 
         let duration = self.f64("print_stats", "print_duration");
         // Time left from the pace so far; too early in a print it is noise.
-        let remaining_secs = (progress >= 0.02 && duration > 0.0)
-            .then(|| (duration * (1.0 - progress) / progress) as u64);
+        let remaining_secs = if progress >= 0.02 && duration > 0.0 {
+            Some((duration * (1.0 - progress) / progress) as u64)
+        } else {
+            None
+        };
         let layer = |field: &str| {
             self.field("print_stats", "info")
                 .and_then(|i| i.get(field))
