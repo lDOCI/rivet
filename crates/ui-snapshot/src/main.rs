@@ -207,6 +207,243 @@ fn main() -> anyhow::Result<()> {
 /// Put the window into the state a snapshot name stands for. The overlay ones
 /// sit on top of a real screen.
 fn show(ui: &AppWindow, name: &str) {
+    if name.starts_with("ifs") {
+        ui.set_overlay("".into());
+        ui.set_prompt_shown(false);
+        ui.set_ifs_external_next(false);
+        ui.set_ifs_external_active(false);
+        ui.set_ifs_start_busy(false);
+    }
+    if matches!(
+        name,
+        "ifs-home"
+            | "ifs-printing-home"
+            | "ifs-external-home"
+            | "ifs-home-abs-cf"
+            | "ifs-printing-petg-cf15"
+            | "ifs-home-petg-cf15"
+    ) {
+        show(
+            ui,
+            if name.starts_with("ifs-printing-") {
+                "printing"
+            } else {
+                "home"
+            },
+        );
+        let mut status: serde_json::Value = serde_json::from_str(include_str!(
+            "../../model/tests/fixtures/ad5x/ifs-status.json"
+        ))
+        .unwrap();
+        if name.ends_with("cf15") || name.ends_with("abs-cf") {
+            let material = if name.ends_with("cf15") {
+                "PETG-CF15"
+            } else {
+                "ABS-CF"
+            };
+            status["zmod_color"]["slots"][2]["Material"] = material.into();
+        }
+        rivet::ifs::show(ui, &model::ifs::Status::from_status(&status));
+        ui.set_ifs_external_next(name == "ifs-external-home");
+        return;
+    }
+    if matches!(name, "ifs-palette" | "ifs-material" | "ifs-mapping") {
+        show(ui, "ifs-basic");
+        let mut state = model::PrinterState::default();
+        state.prompt_line("// action:prompt_begin Colours");
+        if name == "ifs-palette" {
+            for hex in [
+                "FFFFFF", "000000", "FEF043", "F64E3B", "FF8800", "7CCC43", "14B8A6", "2196F3",
+                "4F46E5", "AB47BC", "EC4899", "795548", "9E9E9E", "C8AD7F", "BFC0C0", "FFD700",
+            ] {
+                state.prompt_line(&format!(
+                    "// action:prompt_button _|CHANGE_ZCOLOR SLOT=3 HEX={hex} TYPE=PETG|{hex}"
+                ));
+            }
+        } else if name == "ifs-material" {
+            for material in [
+                "PLA", "PETG", "ABS", "ASA", "TPU", "PLA-CF", "PETG-CF", "PA", "PC", "PVA", "HIPS",
+                "?",
+            ] {
+                state.prompt_line(&format!("// action:prompt_button {material}|CHANGE_ZCOLOR SLOT=3 TYPE={material} HEX=FF8800|FF8800"));
+            }
+        } else {
+            state.prompt_line("// action:prompt_text Выберите катушки для цветов модели");
+            for (i, hex) in ["FEF043", "FFFFFF", "111111", "F64E3B"].iter().enumerate() {
+                state.prompt_line(&format!(
+                    "// action:prompt_button Цвет {}|SET_MAP SRC={} DST=1|{hex}",
+                    i + 1,
+                    i
+                ));
+                state.prompt_line(&format!(
+                    "// action:prompt_button Катушка {}|SET_MAP SRC={} DST=2|{hex}",
+                    i + 1,
+                    i
+                ));
+            }
+        }
+        state.prompt_line(
+            "// action:prompt_footer_button Отмена|RESPOND TYPE=command MSG=action:prompt_end",
+        );
+        if name == "ifs-mapping" {
+            state.prompt_line("// action:prompt_footer_button Печатать|PRINT_ZCOLOR|primary");
+        }
+        state.prompt_line("// action:prompt_show");
+        let mut prompt = state.prompt.unwrap();
+        prompt.title = if name == "ifs-palette" {
+            "Цвет прутка"
+        } else if name == "ifs-material" {
+            "Материал"
+        } else {
+            "Цвета модели"
+        }
+        .into();
+        rivet::prompts::show(ui, prompt);
+        ui.set_prompt_shown(true);
+        return;
+    }
+    if name.starts_with("ifs") {
+        let mut status: serde_json::Value = serde_json::from_str(include_str!(
+            "../../model/tests/fixtures/ad5x/ifs-status.json"
+        ))
+        .unwrap();
+        if name == "ifs-offline" {
+            status["zmod_ifs"]["available"] = serde_json::json!(false);
+        }
+        if name == "ifs-native" {
+            status["zmod_color"]["display"] = serde_json::json!(true);
+        }
+        if name == "ifs-basic" {
+            status.as_object_mut().unwrap().remove("AFC");
+        }
+        if name == "ifs-error" {
+            status["AFC"]["error_state"] = serde_json::json!(true);
+            status["AFC"]["message"]["message"] =
+                serde_json::json!("lane3: Filament did not reach the extruder sensor");
+        }
+        ui.set_print_state(
+            if name == "ifs-printing" {
+                "printing"
+            } else {
+                "paused"
+            }
+            .into(),
+        );
+        ui.set_has_spoolman(name == "ifs-spoolman");
+        ui.set_screen("ifs".into());
+        ui.set_ifs_selected(if name == "ifs-empty" { 3 } else { 2 });
+        ui.set_extrude_busy(name == "ifs-loading");
+        ui.set_operation_stage(if name == "ifs-loading" { "heating" } else { "" }.into());
+        ui.set_extruder_temp(187.0);
+        ui.set_extruder_target(240.0);
+        rivet::ifs::show(ui, &model::ifs::Status::from_status(&status));
+        match name {
+            "ifs-color" => {
+                ui.set_ifs_selected(0);
+                ui.set_ifs_edit_slot(1);
+                ui.set_ifs_edit_color(slint::Color::from_rgb_u8(254, 240, 67));
+                // Open the actual picker through the same screen state.
+                ui.set_screen("ifs-color".into());
+            }
+            "ifs-mark-loaded" => {
+                ui.set_ifs_selected(0);
+                ui.set_ifs_edit_slot(1);
+                ui.set_overlay("ifs-mark-loaded".into());
+            }
+            "ifs-external" | "ifs-external-selected" => {
+                ui.set_print_state("standby".into());
+                ui.set_ifs_external_next(name == "ifs-external-selected");
+                ui.set_screen("ifs-external".into());
+            }
+            _ => {}
+        }
+        return;
+    }
+    ui.set_has_ifs(false);
+
+    if name == "spool-colors" || name.starts_with("spool-home-") {
+        show(
+            ui,
+            if name == "spool-colors" {
+                "spools"
+            } else {
+                "home"
+            },
+        );
+        let examples = [
+            (
+                12,
+                "PLA · Silk Gold / Blue",
+                "FFD166,247BA0",
+                "coaxial",
+                "Polymaker · 480 г · #12",
+            ),
+            (
+                18,
+                "PLA · Silk Tri-color",
+                "EF476F,35C9B0,8B5CF6",
+                "coaxial",
+                "eSun · 620 г · #18",
+            ),
+            (
+                23,
+                "PLA · Rainbow",
+                "FF5A7D,FFB547,F6E05E,45C486,4386EF",
+                "longitudinal",
+                "SUNLU · 740 г · #23",
+            ),
+            (9, "PETG · Blue", "3B82F6", "coaxial", "eSun · 910 г · #9"),
+        ];
+        let selected = match name {
+            "spool-home-triple" => 1,
+            "spool-home-gradient" => 2,
+            _ => 0,
+        };
+        let appearance = |colors: &str, direction: &str| {
+            rivet::spool_color::Appearance::from_filament(
+                &serde_json::json!({"multi_color_hexes": colors, "multi_color_direction": direction}),
+            )
+        };
+        let rows: Vec<rivet::FormRow> = examples
+            .iter()
+            .enumerate()
+            .map(|(i, (id, title, colors, direction, sub))| {
+                let a = appearance(colors, direction);
+                rivet::FormRow {
+                    kind: "link".into(),
+                    key: format!("spool:{id}").into(),
+                    title: (*title).into(),
+                    sub: (*sub).into(),
+                    value: if i == selected {
+                        if ui.get_russian() {
+                            "активна"
+                        } else {
+                            "active"
+                        }
+                    } else {
+                        ""
+                    }
+                    .into(),
+                    has_swatch: a.has_color(),
+                    swatch: a.swatch(),
+                    shown: true,
+                    ..Default::default()
+                }
+            })
+            .collect();
+        ui.set_spool_rows(slint::ModelRc::new(slint::VecModel::from(rows)));
+        let (_, title, colors, direction, _) = examples[selected];
+        let active = appearance(colors, direction);
+        ui.set_has_spoolman(true);
+        ui.set_has_active_spool(true);
+        ui.set_spool_material("PLA".into());
+        ui.set_active_spool(title.into());
+        ui.set_spool_color(active.primary());
+        ui.set_spool_swatch(active.swatch());
+        ui.set_has_spool_swatch(active.has_color());
+        return;
+    }
+
     if matches!(name, "pid-both" | "pid-running") {
         show(ui, "pid");
         ui.set_pid_heater(2);
@@ -1109,6 +1346,7 @@ fn show(ui: &AppWindow, name: &str) {
                 label: label.into(),
                 gcode: label.into(),
                 style: style.into(),
+                ..Default::default()
             };
             let buttons = vec![
                 b(

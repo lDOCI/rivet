@@ -32,7 +32,7 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 sha() { if command -v sha256sum >/dev/null; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
 
-# The update: what Moonraker installs.
+# ARM staging input. The USB and SSH installers must advertise the next universal asset.
 mkdir -p "$work/zip"
 watchdog="$(dirname "$bin")/rivet-watchdog"
 [ -f "$watchdog" ] || { echo "no rivet-watchdog at $watchdog; run 'cargo printer-watchdog' first" >&2; exit 1; }
@@ -43,6 +43,12 @@ printf '{"project_name": "rivet", "project_owner": "%s", "version": "%s", "asset
 cp "$root/tools/install/S80rivet" "$work/zip/" && chmod 755 "$work/zip/S80rivet"
 rm -f "$out/rivet-ad5m.zip"
 (cd "$work/zip" && zip -qX "$out/rivet-ad5m.zip" rivet rivet.sha256 release_info.json S80rivet rivet-watchdog)
+
+# CI only needs the ARM input to package-universal.py.
+if [ "${3:-}" = --arm-only ]; then exit 0; fi
+
+sed 's/rivet-ad5m.zip/rivet-ff.zip/g' "$work/zip/release_info.json" > "$work/installer.json"
+mv "$work/installer.json" "$work/zip/release_info.json"
 
 # The USB installer's pictures, as raw framebuffer images.
 (cd "$root" && RIVET_FB_RAW=1 cargo run -q -p ui-snapshot -- "$work/pics" usb-installing usb-done usb-removed usb-error >/dev/null)

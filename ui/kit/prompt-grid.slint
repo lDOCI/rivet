@@ -1,0 +1,108 @@
+import { Tokens } from "tokens.slint";
+import { Icon } from "controls.slint";
+import { ScrollList } from "scroll.slint";
+import { PromptButton } from "prompt-types.slint";
+
+component Choice inherits Rectangle {
+    in property <PromptButton> item;
+    in property <bool> palette;
+    callback chosen(string);
+    border-radius: Tokens.r-m;
+    background: root.item.style == "primary" ? (ta.pressed ? Tokens.accent.darker(15%) : Tokens.accent)
+        : root.item.style == "error" ? Tokens.danger-solid : ta.pressed ? Tokens.surface-3 : Tokens.surface-2;
+    accessible-role: button;
+    accessible-label: root.item.label;
+    accessible-action-default => { root.chosen(root.item.gcode); }
+    if root.palette: VerticalLayout {
+        padding: 8px; spacing: 4px; alignment: center;
+        HorizontalLayout { alignment: center;
+            Rectangle { width: 44px; height: 44px; border-radius: 22px; background: root.item.color;
+                border-width: 1px; border-color: Tokens.line; }
+        }
+        Text { text: root.item.label; color: Tokens.text; font-size: Tokens.readable ? 18px : 15px;
+            horizontal-alignment: center; overflow: elide; }
+    }
+    if !root.palette: HorizontalLayout {
+        padding: 10px; spacing: 10px;
+        if root.item.colored: Rectangle { width: 32px; height: parent.height;
+            Rectangle { width: 32px; height: 32px; y: (parent.height - self.height)/2; border-radius: 16px;
+                background: root.item.color; border-width: 1px; border-color: Tokens.line; }
+        }
+        Text { text: root.item.label; horizontal-stretch: 1;
+            color: root.item.style == "primary" ? Tokens.accent-ink : root.item.style == "warning" ? Tokens.warn : Tokens.text;
+            font-size: Tokens.readable ? 21px : 18px; font-weight: 700;
+            horizontal-alignment: center; vertical-alignment: center; wrap: word-wrap; overflow: elide; }
+    }
+    ta := TouchArea { clicked => { root.chosen(root.item.gcode); } }
+}
+export component PromptGridDialog inherits Rectangle {
+    in property <string> title;
+    in property <string> text;
+    in property <[PromptButton]> buttons;
+    in property <int> body-count;
+    in property <int> footer-count;
+    in property <bool> palette;
+    in property <bool> closable: true;
+    in property <bool> hold-stop: true;
+    callback pressed(string);
+    callback closed;
+    callback emergency-stop;
+    property <int> cols: root.palette ? (Tokens.readable ? 4 : 5) : 2;
+    property <length> cell-height: root.palette ? (Tokens.readable ? 90px : 80px) : (Tokens.readable ? 88px : 76px);
+    property <int> footer-cols: max(1,min(3,root.footer-count));
+    property <length> footer-cell: Tokens.readable ? 80px : 72px;
+    Rectangle {
+        width: min(704px,parent.width - 24px); height: min(448px,parent.height - 16px);
+        x: (parent.width - self.width)/2; y: (parent.height - self.height)/2;
+        background: Tokens.surface-1; border-radius: Tokens.r-l;
+        VerticalLayout {
+            padding: 20px; spacing: 12px;
+            HorizontalLayout {
+                height: Tokens.readable ? 72px : 60px; spacing: 8px;
+                Text { text: root.title; color: Tokens.text; font-size: Tokens.readable ? 30px : 26px; font-weight: 800;
+                    horizontal-stretch: 1; wrap: word-wrap; overflow: elide; vertical-alignment: center; }
+                Rectangle { width: 44px; height: 44px; border-radius: Tokens.r-s; background: Tokens.danger-soft;
+                    accessible-role: button; accessible-label: @tr("Emergency stop");
+                    accessible-action-default => { root.emergency-stop(); }
+                    Icon { d: "M8 2.5h8l5.5 5.5v8L16 21.5H8L2.5 16V8z M12 7.5v5.5 M12 16.5v.5"; size: 24px; color: Tokens.danger; }
+                    stop := TouchArea { clicked => { if (!root.hold-stop) { root.emergency-stop(); } } }
+                    Timer { interval: 1s; running: root.hold-stop && stop.pressed; triggered => { root.emergency-stop(); } }
+                }
+                if root.closable: Rectangle { width: 44px; height: 44px; border-radius: Tokens.r-s; background: Tokens.surface-2;
+                    accessible-role: button; accessible-label: @tr("Close"); accessible-action-default => { root.closed(); }
+                    Icon { d: "M6 6l12 12M18 6 6 18"; size: 20px; }
+                    TouchArea { clicked => { root.closed(); } }
+                }
+            }
+            ScrollList {
+                vertical-stretch: 1; spacing: 10px; bottom-padding: 0px;
+                if root.text != "": Text { text: root.text; color: Tokens.text-2;
+                    font-size: Tokens.readable ? 20px : 17px; wrap: word-wrap; }
+                Rectangle {
+                    height: ceil(root.body-count/root.cols) * (root.cell-height+8px)-min(1,root.body-count)*8px;
+                    for b in root.buttons: Choice {
+                        visible: !b.footer;
+                        x: mod(b.index,root.cols)*(parent.width+8px)/root.cols;
+                        y: floor(b.index/root.cols)*(root.cell-height+8px);
+                        width: (parent.width - (root.cols - 1)*8px)/root.cols; height: root.cell-height;
+                        item: b; palette: root.palette; chosen(code) => { root.pressed(code); }
+                    }
+                }
+            }
+            if root.footer-count > 0: ScrollList {
+                height: min(168px,ceil(root.footer-count/root.footer-cols)*(root.footer-cell+8px)-8px);
+                bottom-padding: 0px;
+                Rectangle {
+                    height: ceil(root.footer-count/root.footer-cols)*(root.footer-cell+8px)-8px;
+                    for b in root.buttons: Choice {
+                        visible: b.footer;
+                        x: mod(b.index,root.footer-cols)*(parent.width+8px)/root.footer-cols;
+                        y: floor(b.index/root.footer-cols)*(root.footer-cell+8px);
+                        width: (parent.width - (root.footer-cols - 1)*8px)/root.footer-cols; height: root.footer-cell;
+                        item: b; chosen(code) => { root.pressed(code); }
+                    }
+                }
+            }
+        }
+    }
+}

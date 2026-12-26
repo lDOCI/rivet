@@ -3,10 +3,9 @@ name: Release
 # A tag v<version>[-alpha|-beta…] builds the printer binary and publishes a GitHub
 # release with the files below. Never a pre-release, even for an alpha: Z-Mod's
 # update manager entry (channel: stable) only sees GitHub's "latest" release.
-#   rivet-ad5m.zip                    first asset: the update Moonraker's update
-#                                     manager (type web) unpacks: Klipper Mod takes
-#                                     the first asset, Z-Mod the one release_info.json
-#                                     names (asset_name); keep the name
+#   rivet-ff.zip              universal update, always first
+#   One bridge release uses the legacy filename with the new manifest.
+#   The first archive carries both ARM and MIPS. Single-CPU ZIPs stay in staging.
 #   rivet-<tag>-usb.zip               install from a USB stick (tools/usb)
 #   rivet-<tag>-usb-remove.zip        remove from a USB stick
 #   rivet-<tag>-installer.tar.gz      install over ssh from a computer
@@ -30,6 +29,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: armv7-unknown-linux-musleabihf
+          components: rust-src
       - uses: Swatinem/rust-cache@v2
         with:
           save-if: false
@@ -44,10 +44,17 @@ jobs:
           esac
 
       - name: build
-        run: cargo printer && cargo printer-watchdog
+        run: |
+          cargo printer && cargo printer-watchdog
+          tools/ad5x/build.sh
 
       - name: package
-        run: tools/package-release.sh "${GITHUB_REF_NAME}" dist
+        run: |
+          tools/package-release.sh "$GITHUB_REF_NAME" staging
+          tools/package-ad5x.sh "$GITHUB_REF_NAME" target/mipsel-ad5x-linux-gnu/release staging
+          python3 tools/package-universal.py staging "$GITHUB_REF_NAME" dist
+          mv staging/rivet-"$GITHUB_REF_NAME"-* dist/
+          python3 tools/test-universal.py dist/rivet-ff.zip
 
       - name: publish
         env:
@@ -56,8 +63,17 @@ jobs:
           TAG=${GITHUB_REF_NAME}
           NOTES=$(awk -v t="$TAG" '$0 ~ "^## " t {p=1; next} /^## /{p=0} p' CHANGELOG.md 2>/dev/null || true)
           [ -n "$NOTES" ] || NOTES="Rivet $TAG"
-          # rivet-ad5m.zip goes up first: Klipper Mod's Moonraker installs a
-          # release's first asset.
-          gh release create "$TAG" dist/rivet-ad5m.zip --title "$TAG" --notes "$NOTES" --latest
+          # v0.1.21-alpha was the last ARM-only release. The bridge ZIP tells
+          # both models to request rivet-ff.zip on the next update.
+          ASSET=rivet-ff.zip
+          if [ "$TAG" = v0.1.22-alpha ]; then
+            ASSET=rivet-ad5m.zip
+            mv dist/rivet-ff.zip "dist/$ASSET"
+          fi
+          gh release create "$TAG" "dist/$ASSET#Rivet FF $TAG · 5M / 5M Pro / 5X" --title "$TAG" --notes "$NOTES" --draft
           gh release upload "$TAG" "dist/rivet-$TAG-usb.zip" "dist/rivet-$TAG-usb-remove.zip" \
             "dist/rivet-$TAG-installer.tar.gz"
+          # Older AD5M KlipperMod clients use the first REST asset.
+          ID=$(gh release view "$TAG" --json databaseId --jq '.databaseId')
+          gh api "repos/$GITHUB_REPOSITORY/releases/$ID" | python3 tools/check-release-assets.py "$TAG"
+          gh release edit "$TAG" --draft=false --latest

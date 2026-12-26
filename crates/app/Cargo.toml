@@ -35,3 +35,6 @@ slint-build.workspace = true
 [dev-dependencies]
 i-slint-backend-testing = "1.18"
 ttf-parser = "0.25"
+
+[target.'cfg(not(target_has_atomic = "64"))'.dependencies]
+portable-atomic.workspace = true

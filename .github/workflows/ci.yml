@@ -42,6 +42,8 @@ jobs:
       - name: tests
         run: cargo test --workspace
 
+      - name: Check cleanup after a successful printer start
+        run: cargo test -p rivet --no-default-features --features fbdev --bin rivet prune_only_own_installation_after_success
       - name: translations are complete
         run: python3 tools/extract-tr.py --check
       - name: render screens (software renderer, 800x480)
@@ -99,8 +101,15 @@ jobs:
           grep -q "starting Rivet" out.log
           grep -q "open framebuffer /nonexistent" out.log
 
-      # Only main keeps a binary, briefly: Actions storage is shared across the
-      # account, and a full quota must not fail an otherwise green build.
+          python3 tools/test-watchdog.py qemu-arm-static "$(dirname "$BIN")/rivet-watchdog"
+
+      - run: tools/package-release.sh ci staging --arm-only
+      - uses: actions/upload-artifact@v4
+        with:
+          name: staging-arm
+          path: staging/rivet-ad5m.zip
+          retention-days: 1
+
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         continue-on-error: true
@@ -109,3 +118,57 @@ jobs:
           path: target/armv7-unknown-linux-musleabihf/release/rivet
           if-no-files-found: error
           retention-days: 7
+
+  ad5x:
+    name: printer build (AD5X MIPS)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rust-src
+      - name: Test installer and recovery
+        run: python3 -m unittest discover -s tools/ad5x-test
+      - name: Build and verify MIPS archive
+        run: |
+          tools/ad5x/build.sh
+          tools/package-ad5x.sh ci target/mipsel-ad5x-linux-gnu/release dist
+          python3 tools/check-printer-packages.py dist ci ad5x
+
+      - name: Exercise MIPS startup and rollback
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-user-static >/dev/null
+          QEMU=(qemu-mipsel-static -cpu P5600 -L "$PWD/target/ad5x-sdk/mipsel-buildroot-linux-gnu/sysroot")
+          BIN=target/mipsel-ad5x-linux-gnu/release
+          CODE=0
+          RIVET_FB=/nonexistent timeout 30 "${QEMU[@]}" "$BIN/rivet" > out.log 2>&1 || CODE=$?
+          cat out.log
+          test "$CODE" -eq 1
+          grep -q 'open framebuffer /nonexistent' out.log
+          python3 tools/test-watchdog.py "${QEMU[@]}" "$BIN/rivet-watchdog"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: staging-mips
+          path: dist/rivet-ad5x.zip
+          retention-days: 1
+
+  universal:
+    name: Universal ZIP update and rollback
+    needs: [printer, ad5x]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: staging-*
+          merge-multiple: true
+          path: staging
+      - run: |
+          python3 tools/package-universal.py staging ci dist
+          python3 tools/test-universal.py dist/rivet-ff.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rivet-universal
+          path: dist/rivet-ff.zip
+          retention-days: 3

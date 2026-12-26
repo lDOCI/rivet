@@ -1035,12 +1035,13 @@ checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
 name = "fbdev-platform"
-version = "0.1.21"
+version = "0.1.22"
 dependencies = [
  "anyhow",
  "fontique",
  "i-slint-core",
  "libc",
+ "portable-atomic",
  "slint",
  "tracing",
 ]
@@ -2501,7 +2502,7 @@ dependencies = [
 
 [[package]]
 name = "mock-moonraker"
-version = "0.1.21"
+version = "0.1.22"
 dependencies = [
  "anyhow",
  "futures-util",
@@ -2515,18 +2516,19 @@ dependencies = [
 
 [[package]]
 name = "model"
-version = "0.1.21"
+version = "0.1.22"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "moonraker"
-version = "0.1.21"
+version = "0.1.22"
 dependencies = [
  "anyhow",
  "futures-util",
  "model",
+ "portable-atomic",
  "serde_json",
  "thiserror 2.0.21",
  "tokio",
@@ -3570,7 +3572,7 @@ dependencies = [
 
 [[package]]
 name = "rivet"
-version = "0.1.21"
+version = "0.1.22"
 dependencies = [
  "anyhow",
  "fbdev-platform",
@@ -3579,6 +3581,7 @@ dependencies = [
  "model",
  "moonraker",
  "png 0.17.16",
+ "portable-atomic",
  "serde",
  "serde_json",
  "slint",
@@ -3592,7 +3595,7 @@ dependencies = [
 
 [[package]]
 name = "rivet-watchdog"
-version = "0.1.21"
+version = "0.1.22"
 dependencies = [
  "libc",
 ]
@@ -4616,7 +4619,7 @@ dependencies = [
 
 [[package]]
 name = "ui-snapshot"
-version = "0.1.21"
+version = "0.1.22"
 dependencies = [
  "anyhow",
  "fontique",

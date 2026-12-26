@@ -20,6 +20,7 @@ export component ControlScreen inherits VerticalLayout {
     in property <float> z-offset;
     // Moonraker power devices or user output pins exist (the Devices screen has rows).
     in property <bool> has-devices;
+    in property <bool> has-ifs;
     callback open(string);
     padding: Tokens.pad;
     spacing: Tokens.gap;
@@ -43,7 +44,7 @@ export component ControlScreen inherits VerticalLayout {
                 }
             }
             Tile { icon: Icons.move; label: @tr("Motion"); sub: @tr("axes, homing, motors"); clicked => { root.open("motion"); } }
-            Tile { icon: Icons.extruder; label: @tr("Extruder"); sub: @tr("extrude, load filament"); clicked => { root.open("extruder"); } }
+            Tile { icon: Icons.extruder; label: root.has-ifs ? "IFS" : @tr("Extruder"); sub: root.has-ifs ? @tr("slots, load, unload") : @tr("extrude, load filament"); clicked => { root.open(root.has-ifs ? "ifs" : "extruder"); } }
             Tile { icon: Icons.fan; value: root.fan-percent + "%"; label: @tr("Part fan"); clicked => { root.open("fans"); } }
         }
         Row {

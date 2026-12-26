@@ -1,0 +1,148 @@
+import { Tokens } from "../kit/tokens.slint";
+import { Header, PrimaryButton, SecondaryButton } from "../kit/controls.slint";
+import { ScrollList } from "../kit/scroll.slint";
+
+export struct IfsSlot {
+    id: int, material: string, summary: string, color: color, dark-ink: bool,
+    present: bool, known: bool, active: bool, tools: string, spool-id: int,
+}
+component SettingButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled;
+    callback clicked;
+    height: 54px;
+    border-radius: Tokens.r-m;
+    background: ta.pressed && root.enabled ? Tokens.surface-3 : Tokens.surface-2;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+    Text { text: root.text; color: root.enabled ? Tokens.text : Tokens.text-faint;
+        font-size: Tokens.readable ? 21px : 17px; font-weight: 600;
+        horizontal-alignment: center; vertical-alignment: center; wrap: word-wrap; }
+    ta := TouchArea { clicked => { if (root.enabled) { root.clicked(); } } }
+}
+export component IfsScreen inherits VerticalLayout {
+    in property <[IfsSlot]> slots;
+    in property <bool> online;
+    in property <bool> native;
+    in property <bool> ready;
+    in property <bool> head-present;
+    in property <bool> afc;
+    in property <bool> spoolman;
+    in property <bool> hardware-busy;
+    in property <bool> busy;
+    in property <string> print-state;
+    in property <string> error;
+    in property <bool> can-clear-error;
+    in property <string> stage;
+    in property <float> nozzle;
+    in property <float> target;
+    in-out property <int> selected;
+    callback back;
+    callback manual;
+    callback external;
+    callback action(string, int, string);
+    callback spool(int);
+    callback check;
+    padding: Tokens.pad;
+    spacing: 10px;
+    property <IfsSlot> slot: root.slots.length > root.selected && root.selected >= 0 ? root.slots[root.selected] : { id: 0, material: "?", summary: "?", color: #66707b, dark-ink: false, present: false, known: false, active: false, tools: "", spool-id: 0 };
+    property <bool> can-edit: root.online && !root.native && root.ready && !root.busy && !root.hardware-busy && root.error == "" && (root.print-state == "standby" || root.print-state == "complete" || root.print-state == "cancelled" || root.print-state == "paused") && root.slot.id > 0;
+    property <string> message: root.error != "" ? root.error
+                    : root.native ? @tr("Native screen mode: IFS is read-only here. IFS control requires DISPLAY_OFF.")
+                    : !root.online ? @tr("IFS is unavailable. Check its connection and firmware status.")
+                    : root.busy ? (root.stage == "uncertain" ? @tr("The command may still be running. Check before starting another operation.")
+                        : root.stage == "starting" ? @tr("Waiting for the printer to confirm the start…") : root.stage == "saving" ? @tr("Saving spool data…") : root.stage == "heating" ? @tr("Heating the nozzle…") : @tr("IFS is loading / unloading filament…"))
+                    : root.hardware-busy ? @tr("IFS is busy with a firmware operation…")
+                    : !root.ready ? @tr("Waiting for IFS status…")
+                    : root.print-state == "printing" ? @tr("Pause the print before changing filament.")
+                    : root.stage == "done" ? @tr("Operation complete") : "";
+    HorizontalLayout {
+        Header { title: "IFS"; horizontal-stretch: 1; back-clicked => { root.back(); } }
+        if root.spoolman: SecondaryButton { width: Tokens.readable ? 142px : 128px; text: "Spoolman"; enabled: root.can-edit; clicked => { root.spool(root.slot.id); } }
+        SecondaryButton { width: Tokens.readable ? 228px : 202px; text: @tr("External spool"); clicked => { root.external(); } }
+    }
+    HorizontalLayout {
+        vertical-stretch: 1;
+        spacing: Tokens.gap;
+        ScrollList {
+            width: Tokens.readable ? 210px : 190px;
+            spacing: 8px;
+            HorizontalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 84px; height: 84px; border-radius: 42px;
+                    background: root.slot.color;
+                    border-width: 2px; border-color: root.slot.active ? Tokens.accent : Tokens.line;
+                    Text { text: "" + root.slot.id; color: root.slot.dark-ink ? #0b0d10 : #ffffff;
+                        font-size: 40px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; }
+                }
+            }
+            Text { text: root.slot.material; color: Tokens.text; font-size: Tokens.readable ? 28px : 26px;
+                font-weight: 800; horizontal-alignment: center; overflow: elide; }
+            Text { text: @tr("Nozzle: {}° / {}°", round(root.nozzle), round(root.target));
+                color: Tokens.text-2; font-size: Tokens.readable ? 20px : 17px; horizontal-alignment: center; wrap: word-wrap; }
+            HorizontalLayout {
+                spacing: 8px;
+                SettingButton { horizontal-stretch: 1; text: @tr("Type"); enabled: root.can-edit; clicked => { root.action("material", root.slot.id, ""); } }
+                SettingButton { horizontal-stretch: 1; text: @tr("Colour"); enabled: root.can-edit; clicked => { root.action("color", root.slot.id, ""); } }
+            }
+            if root.message != "": Text {
+                text: root.message;
+                color: root.error != "" ? Tokens.danger : Tokens.text-2;
+                font-size: Tokens.readable ? 20px : 17px; wrap: word-wrap;
+            }
+        }
+        ScrollList {
+            horizontal-stretch: 1;
+            spacing: 6px;
+            bottom-padding: 0px;
+            for item[i] in root.slots: Rectangle {
+                height: 62px;
+                border-radius: Tokens.r-m;
+                border-width: root.selected == i ? 2px : 0px;
+                border-color: Tokens.accent;
+                background: root.selected == i ? Tokens.accent-soft : Tokens.surface-1;
+                accessible-role: button;
+                accessible-label: @tr("Slot {}", item.id) + " " + item.material;
+                accessible-action-default => { root.selected = i; }
+                HorizontalLayout {
+                    padding-left: 14px; padding-right: 14px; spacing: 14px;
+                    Rectangle { width: 38px; height: parent.height;
+                    Rectangle { width: 38px; height: 38px; y: (parent.height - self.height) / 2; border-radius: 19px;
+                        background: item.color; border-width: 1px; border-color: Tokens.line;
+                        Text { text: "" + item.id; font-size: 22px; font-weight: 800; color: item.dark-ink ? #0b0d10 : #ffffff;
+                            horizontal-alignment: center; vertical-alignment: center; }
+                    }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1; alignment: center; spacing: 2px;
+                        Text { text: @tr("Slot {}", item.id); color: Tokens.text; font-size: Tokens.row-title; font-weight: 700; }
+                        Text { text: item.material; color: Tokens.text-2; font-size: Tokens.caption; overflow: elide; }
+                    }
+                    Text { text: item.active ? @tr("In nozzle") : !item.known ? @tr("Unknown") : item.present ? @tr("Ready") : @tr("Empty");
+                        color: item.active ? Tokens.accent-hi : Tokens.text-2; font-size: Tokens.readable ? 20px : 17px; vertical-alignment: center; }
+                }
+                TouchArea { clicked => { root.selected = i; } }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        if root.stage != "uncertain" && root.error == "": PrimaryButton {
+            horizontal-stretch: 1; text: @tr("Load"); enabled: root.can-edit && root.slot.present && !root.slot.active;
+            clicked => { root.action("load", root.slot.id, ""); }
+        }
+        if root.stage != "uncertain" && root.error == "": SettingButton {
+            height: Tokens.touch-primary; horizontal-stretch: 1; text: @tr("Unload"); enabled: root.can-edit && (root.slot.present || root.slot.active);
+            clicked => { root.action("unload", root.slot.id, ""); }
+        }
+        if root.stage != "uncertain" && root.error == "": SettingButton {
+            height: Tokens.touch-primary; horizontal-stretch: 1; text: @tr("Already loaded");
+            enabled: root.can-edit && root.head-present && !root.slot.active;
+            clicked => { root.action("mark-loaded",root.slot.id,""); }
+        }
+        if root.stage == "uncertain": PrimaryButton { horizontal-stretch: 1; text: @tr("Check operation"); clicked => { root.check(); } }
+        if root.error != "" && root.can-clear-error: SettingButton { height: Tokens.touch-primary; horizontal-stretch: 1; text: @tr("Clear IFS error"); enabled: !root.busy && !root.hardware-busy && root.print-state != "printing"; clicked => { root.action("clear-error", 0, ""); } }
+    }
+}

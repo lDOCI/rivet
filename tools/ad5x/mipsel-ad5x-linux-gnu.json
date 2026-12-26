@@ -1,0 +1,40 @@
+{
+  "arch": "mips",
+  "cpu": "mips32r5",
+  "crt-objects-fallback": "false",
+  "crt-static-respected": true,
+  "data-layout": "e-m:m-p:32:32-i8:8:32-i16:16:32-i64:64-n32-S64",
+  "default-uwtable": true,
+  "dynamic-linking": true,
+  "env": "gnu",
+  "features": "+mips32r5,+fp64,+nan2008,-fpxx",
+  "has-rpath": true,
+  "has-thread-local": true,
+  "linker-flavor": "gnu-lld",
+  "llvm-abiname": "o32",
+  "llvm-args": [
+    "-mno-check-zero-division"
+  ],
+  "llvm-target": "mipsel-unknown-linux-gnu",
+  "max-atomic-width": 32,
+  "metadata": {
+    "description": "AD5X Z-Mod: MIPS32r5 little endian O32 FP64 NaN2008",
+    "tier": 3,
+    "host_tools": false,
+    "std": true
+  },
+  "os": "linux",
+  "position-independent-executables": true,
+  "relro-level": "full",
+  "static-position-independent-executables": true,
+  "supported-split-debuginfo": [
+    "packed",
+    "unpacked",
+    "off"
+  ],
+  "target-family": [
+    "unix"
+  ],
+  "target-mcount": "_mcount",
+  "target-pointer-width": 32
+}

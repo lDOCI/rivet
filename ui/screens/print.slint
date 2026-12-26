@@ -4,6 +4,8 @@ import { Icons } from "../kit/icons.slint";
 import { Icon, ActionTile, PrimaryButton, SecondaryButton } from "../kit/controls.slint";
 import { Format } from "../kit/format.slint";
 import { Thumb } from "../kit/thumb.slint";
+import { IfsSummary } from "../kit/ifs-summary.slint";
+import { IfsSlot } from "ifs.slint";
 
 component HeaterChip inherits Rectangle {
     in property <string> name;
@@ -33,6 +35,12 @@ component HeaterChip inherits Rectangle {
 
 export component PrintingScreen inherits Rectangle {
     horizontal-stretch: 1;
+    in property <bool> has-ifs;
+    in property <[IfsSlot]> ifs-slots;
+    in property <bool> ifs-online;
+    in property <bool> ifs-busy;
+    in property <bool> ifs-external;
+    callback open-ifs(int);
     in property <string> filename;
     in property <image> thumb;
     in property <bool> has-thumb;
@@ -138,6 +146,13 @@ export component PrintingScreen inherits Rectangle {
                 color: Tokens.text-2;
                 font-size: 18px;
                 horizontal-alignment: center;
+            }
+            if root.has-ifs: IfsSummary {
+                slots: root.ifs-slots;
+                online: root.ifs-online;
+                busy: root.ifs-busy;
+                external: root.ifs-external;
+                open(index) => { root.open-ifs(index); }
             }
         }
 

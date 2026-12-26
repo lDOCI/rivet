@@ -2,6 +2,24 @@
 
 Each release's section is also its description on GitHub. [Русский — ниже в каждом разделе.]
 
+## v0.1.22-alpha
+
+- Rivet FF now supports experimental AD5X operation on Z-Mod. See the active IFS
+  slot on the home and printing screens, manage filament and select the external
+  spool. Spoolman swatches can show multiple colors.
+- One update covers AD5M, AD5M Pro and AD5X. This release keeps the filename
+  `rivet-ad5m.zip` and configures the next update to use `rivet-ff.zip`.
+  AD5X requires Z-Mod integration. Older releases and the USB/SSH installers
+  are for AD5M and AD5M Pro only.
+
+- Добавили экспериментальную поддержку AD5X с Z-Mod. На главной и во время
+  печати видна активная катушка IFS. Можно выбрать внешнюю катушку, загрузить
+  и выгрузить филамент. У многоцветных катушек Spoolman видны все цвета.
+- Для AD5M, AD5M Pro и AD5X теперь один архив обновления. В этом релизе он
+  ещё называется `rivet-ad5m.zip`, со следующего — `rivet-ff.zip`.
+  Для AD5X нужна поддержка в Z-Mod. Предыдущие релизы и установщики USB/SSH
+  подходят только для AD5M и AD5M Pro.
+
 ## v0.1.21-alpha
 
 - Add an optional, saved Large text setting under Screen: larger labels,

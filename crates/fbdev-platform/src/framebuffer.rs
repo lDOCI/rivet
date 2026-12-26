@@ -16,7 +16,7 @@ const FBIOGET_VSCREENINFO: u32 = 0x4600;
 const FBIOGET_FSCREENINFO: u32 = 0x4602;
 const FBIOPAN_DISPLAY: u32 = 0x4606;
 /// `_IOW('F', 0x20, __u32)`.
-const FBIO_WAITFORVSYNC: u32 = 0x4004_4620;
+const FBIO_WAITFORVSYNC: u32 = libc::_IOW::<u32>(b'F' as _, 0x20) as u32;
 
 #[repr(C)]
 #[derive(Debug, Default, Clone, Copy)]
@@ -108,6 +108,9 @@ impl Rect {
 /// (`yres_virtual >= 2 * yres`) the copy goes to the hidden page and the pages
 /// are flipped, so the screen never shows a half-drawn frame.
 pub struct Framebuffer {
+    /// Output-only dimming; the renderer keeps a pristine unscaled frame.
+    brightness: u32,
+    brightness_lut: [u8; 256],
     file: File,
     map: NonNull<u8>,
     map_len: usize,
@@ -204,6 +207,8 @@ impl Framebuffer {
             && var.xres_virtual == var.xres;
 
         let mut fb = Self {
+            brightness: 100,
+            brightness_lut: std::array::from_fn(|i| i as u8),
             file,
             map: NonNull::new(ptr.cast()).expect("mmap returned null"),
             map_len,
@@ -233,6 +238,19 @@ impl Framebuffer {
         );
 
         Ok(fb)
+    }
+
+    /// Repaint immediately even if the UI itself has not changed. Scaling is
+    /// applied only on the way to video memory, never repeatedly to RAM pixels.
+    pub fn set_software_brightness(&mut self, percent: u32) {
+        let percent = percent.clamp(5, 100);
+        if percent == self.brightness {
+            return;
+        }
+        self.brightness = percent;
+        tracing::info!(percent, "software image brightness");
+        self.brightness_lut = std::array::from_fn(|v| ((v as u32 * percent + 50) / 100) as u8);
+        self.present(self.full_rect());
     }
 
     /// Copy the whole frame on every update (needed with rotation).
@@ -299,11 +317,34 @@ impl Framebuffer {
             // `page` (checked in `open` for page 1), and the RAM frame has
             // `stride_bytes * height` bytes; the two never overlap.
             unsafe {
-                std::ptr::copy_nonoverlapping(
-                    src.add(off),
-                    self.map.as_ptr().add(page_off + off),
-                    row_bytes,
-                );
+                let dst = self.map.as_ptr().add(page_off + off);
+                if self.brightness == 100 || (page == 0 && self.double_buffered && self.front == 1)
+                {
+                    std::ptr::copy_nonoverlapping(src.add(off), dst, row_bytes);
+                } else {
+                    let input = std::slice::from_raw_parts(src.add(off), row_bytes);
+                    let output = std::slice::from_raw_parts_mut(dst, row_bytes);
+                    match self.format {
+                        PixelFormat::Bgrx8888 | PixelFormat::Rgbx8888 => {
+                            for (a, b) in input.chunks_exact(4).zip(output.chunks_exact_mut(4)) {
+                                for c in 0..3 {
+                                    b[c] = self.brightness_lut[a[c] as usize];
+                                }
+                                b[3] = a[3];
+                            }
+                        }
+                        PixelFormat::Rgb565 => {
+                            for (a, b) in input.chunks_exact(2).zip(output.chunks_exact_mut(2)) {
+                                let raw = u16::from_ne_bytes([a[0], a[1]]) as u32;
+                                let scale = |v| (v * self.brightness + 50) / 100;
+                                let dim = (scale((raw >> 11) & 31) << 11)
+                                    | (scale((raw >> 5) & 63) << 5)
+                                    | scale(raw & 31);
+                                b.copy_from_slice(&(dim as u16).to_ne_bytes());
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -345,6 +386,26 @@ impl Framebuffer {
     }
 
     fn present(&mut self, dirty: Rect) {
+        // With dimming, reserve page zero for Z-Mod capture at full intensity.
+        // Only switch to page one after populating it. Single-page devices
+        // must share the same image between the LCD and the web stream.
+        if self.double_buffered && self.brightness < 100 {
+            if self.front == 0 {
+                let full = self.full_rect();
+                self.copy_to_page(full, 1);
+                if let Err(err) = self.pan(1) {
+                    tracing::warn!(%err, "cannot separate LCD from web capture");
+                    self.double_buffered = false;
+                    self.copy_to_page(full, 0);
+                    return;
+                }
+            } else {
+                self.copy_to_page(dirty, 1);
+            }
+            self.copy_to_page(dirty, 0);
+            self.prev_dirty = Some(self.full_rect());
+            return;
+        }
         if self.double_buffered {
             let target = 1 - self.front;
             let rect = self.prev_dirty.map_or(dirty, |p| dirty.union(p));
@@ -392,6 +453,86 @@ mod tests {
     use super::*;
 
     #[test]
+    fn software_dimming_is_not_cumulative_and_repaints_visible_and_capture_pages() {
+        let path = std::env::temp_dir().join(format!("rivet-fb-dim-{}", std::process::id()));
+        let file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .open(&path)
+            .unwrap();
+        std::fs::remove_file(path).unwrap();
+        file.set_len(32).unwrap();
+        let ptr = unsafe {
+            libc::mmap(
+                std::ptr::null_mut(),
+                32,
+                libc::PROT_READ | libc::PROT_WRITE,
+                libc::MAP_SHARED,
+                file.as_raw_fd(),
+                0,
+            )
+        };
+        assert_ne!(ptr, libc::MAP_FAILED);
+        let mut fb = Framebuffer {
+            file,
+            map: NonNull::new(ptr.cast()).unwrap(),
+            map_len: 32,
+            var: FbVarScreeninfo::default(),
+            width: 2,
+            height: 2,
+            stride_bytes: 8,
+            format: PixelFormat::Bgrx8888,
+            back: vec![0xffc86432; 4],
+            double_buffered: true,
+            front: 0,
+            prev_dirty: None,
+            full_copy: false,
+            brightness: 100,
+            brightness_lut: std::array::from_fn(|i| i as u8),
+        };
+        let original = fb.back.clone();
+        fb.set_software_brightness(10);
+        let pages = unsafe { std::slice::from_raw_parts(fb.map.as_ptr().cast::<u32>(), 8) };
+        assert_eq!(fb.front, 1);
+        assert_eq!(&pages[..4], &original);
+        assert!(pages[4..].iter().all(|v| *v == 0xff140a05));
+        assert_eq!(fb.back, original);
+        fb.set_software_brightness(100);
+        let pages = unsafe { std::slice::from_raw_parts(fb.map.as_ptr().cast::<u32>(), 8) };
+        assert!(pages[..4].iter().all(|v| *v == 0xffc86432));
+        let start = fb.front as usize * 4;
+        assert!(pages[start..start + 4].iter().all(|v| *v == 0xffc86432));
+        fb.set_software_brightness(10);
+        fb.back[0] = 0xff0000ff;
+        fb.present(Rect {
+            x0: 0,
+            y0: 0,
+            x1: 1,
+            y1: 1,
+        });
+        let pages = unsafe { std::slice::from_raw_parts(fb.map.as_ptr().cast::<u32>(), 8) };
+        assert_eq!(pages[0], 0xff0000ff);
+        assert_eq!(pages[fb.front as usize * 4], 0xff00001a);
+        assert_eq!(pages[1], 0xffc86432);
+        assert_eq!(pages[5], 0xff140a05);
+        assert_eq!(fb.back[0], 0xff0000ff);
+        // Binary-backlight boards with a 16-bit framebuffer use the same
+        // output-only path; returning to 100% must restore exact source bits.
+        fb.double_buffered = false;
+        fb.front = 0;
+        fb.format = PixelFormat::Rgb565;
+        fb.stride_bytes = 4;
+        fb.back = vec![0xffff_ffff; 2];
+        fb.set_software_brightness(50);
+        let page = unsafe { std::slice::from_raw_parts(fb.map.as_ptr().cast::<u16>(), 4) };
+        assert_eq!(page, [0x8410; 4]);
+        fb.set_software_brightness(100);
+        let page = unsafe { std::slice::from_raw_parts(fb.map.as_ptr().cast::<u16>(), 4) };
+        assert_eq!(page, [0xffff; 4]);
+    }
+
+    #[test]
     fn page_zero_matches_visible_frame_after_every_flip_and_partial_redraw() {
         let path = std::env::temp_dir().join(format!("rivet-fb-mirror-{}", std::process::id()));
         let file = OpenOptions::new()
@@ -415,6 +556,8 @@ mod tests {
         };
         assert_ne!(ptr, libc::MAP_FAILED);
         let mut fb = Framebuffer {
+            brightness: 100,
+            brightness_lut: std::array::from_fn(|i| i as u8),
             file,
             map: NonNull::new(ptr.cast()).unwrap(),
             map_len: 32,

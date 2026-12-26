@@ -111,7 +111,7 @@ A release is what printers update from, so the rules below are not optional.
 
    | Asset | For |
    |---|---|
-   | `rivet-ad5m.zip` (first) | updates: Moonraker on Klipper Mod takes a release's first asset, Z-Mod the asset named in `release_info.json` |
+   | `rivet-ff.zip` (first) | updates: Moonraker on Klipper Mod takes a release's first asset, Z-Mod the asset named in `release_info.json` |
    | `rivet-<tag>-usb.zip` | installing from a USB stick |
    | `rivet-<tag>-usb-remove.zip` | removing from a USB stick |
    | `rivet-<tag>-installer.tar.gz` | installing over ssh |
@@ -121,12 +121,13 @@ A release is what printers update from, so the rules below are not optional.
 
 Do not:
 
-- rename `rivet-ad5m.zip` or upload anything before it: every installed Rivet looks for it;
+- upload anything before the universal ZIP. Only the first release after
+  `v0.1.21-alpha` uses the legacy name `rivet-ad5m.zip` for migration;
 - mark a release as a pre-release: Z-Mod (`channel: stable`) would not see it;
 - delete a published release: Moonraker's roll-back downloads the previous one;
 - tag a version that does not match `Cargo.toml` (the workflow refuses).
 
-`tools/package-release.sh VERSION DIR` makes the same files locally, to test a USB stick before
+`tools/package-release.sh VERSION DIR` builds installers and the intermediate ARM package, to test a USB stick before
 tagging.
 
 ## Repository

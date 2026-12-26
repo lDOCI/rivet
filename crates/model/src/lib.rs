@@ -3,6 +3,8 @@
 
 pub mod screws;
 
+pub mod ifs;
+
 use std::collections::HashMap;
 
 use serde_json::{json, Value};
@@ -70,9 +72,10 @@ fn is_filament_sensor(name: &str) -> bool {
 fn is_board_sensor(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
     lower.starts_with("temperature_sensor ")
-        && ["mcu", "host", "raspberry"]
-            .iter()
-            .any(|w| lower.contains(w))
+        && (lower == "temperature_sensor head"
+            || ["mcu", "host", "raspberry"]
+                .iter()
+                .any(|w| lower.contains(w)))
 }
 
 /// An `output_pin` meant for the user (names starting with `_` are internal).
@@ -166,6 +169,9 @@ pub fn subscription_for(available: &[String]) -> Value {
                 || is_user_pin(n)
                 || is_filament_sensor(n)
                 || is_board_sensor(n)
+                || n.as_str() == "temperature_sensor head"
+                || n.as_str() == "temperature_sensor weightValue"
+                || ifs::is_object(n)
         }) {
             objects.insert(name.clone(), Value::Null);
         }
@@ -196,6 +202,9 @@ pub fn subscription_for(available: &[String]) -> Value {
 
 #[derive(Debug, Default)]
 pub struct PrinterState {
+    /// Installed IFS objects retained for read-only error/status resynchronization.
+    pub ifs_objects: Vec<String>,
+
     pub connection: Connection,
     pub klippy: Klippy,
     /// `led …` objects of this printer, set before subscribing.
@@ -241,6 +250,7 @@ pub struct PromptButton {
     pub gcode: String,
     /// "primary", "secondary", "info", "warning", "error" or "".
     pub style: String,
+    pub footer: bool,
 }
 
 impl PromptButton {
@@ -257,6 +267,7 @@ impl PromptButton {
             label,
             gcode,
             style,
+            footer: false,
         }
     }
 }
@@ -270,6 +281,7 @@ pub struct Heater {
 /// Plain values the UI needs for one frame.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Snapshot {
+    pub ifs: ifs::Status,
     pub connection: Connection,
     pub klippy: Klippy,
     pub klippy_message: String,
@@ -2045,7 +2057,9 @@ impl PrinterState {
             }
             "button" | "footer_button" => {
                 if let Some(d) = self.prompt_draft.as_mut() {
-                    d.buttons.push(PromptButton::parse(arg));
+                    let mut button = PromptButton::parse(arg);
+                    button.footer = cmd == "footer_button";
+                    d.buttons.push(button);
                 }
                 return false;
             }
@@ -2275,8 +2289,11 @@ impl PrinterState {
 
         let duration = self.f64("print_stats", "print_duration");
         // Time left from the pace so far; too early in a print it is noise.
-        let remaining_secs = (progress >= 0.02 && duration > 0.0)
-            .then(|| (duration * (1.0 - progress) / progress) as u64);
+        let remaining_secs = if progress >= 0.02 && duration > 0.0 {
+            Some((duration * (1.0 - progress) / progress) as u64)
+        } else {
+            None
+        };
         let layer = |field: &str| {
             self.field("print_stats", "info")
                 .and_then(|i| i.get(field))
@@ -2304,6 +2321,7 @@ impl PrinterState {
         });
 
         Snapshot {
+            ifs: ifs::Status::from_status(&self.status),
             connection: self.connection,
             klippy: self.klippy,
             klippy_message: self.str("webhooks", "state_message").trim().to_owned(),
@@ -2392,7 +2410,12 @@ impl PrinterState {
                 }),
             load_g: self
                 .field("flashforge_loadcell", "force_g")
-                .and_then(Value::as_f64),
+                .and_then(Value::as_f64)
+                .or_else(|| {
+                    self.field("temperature_sensor weightValue", "temperature")
+                        .and_then(Value::as_f64)
+                        .filter(|v| v.is_finite() && *v >= 0.0)
+                }),
             board_temps: self
                 .status
                 .as_object()

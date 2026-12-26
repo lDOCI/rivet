@@ -1,4 +1,7 @@
 // Overlays: confirm dialog and numeric keypad. design-code §4.
+import { PromptButton } from "prompt-types.slint";
+export { PromptButton }
+import { PromptGridDialog } from "prompt-grid.slint";
 import { Tokens } from "tokens.slint";
 import { Icon, PrimaryButton, SecondaryButton, DangerButton } from "controls.slint";
 
@@ -126,7 +129,7 @@ export component StopDialog inherits Rectangle {
     }
 }
 
-export struct PromptButton { label: string, gcode: string, style: string }
+
 
 // A macro asks: its title, text and buttons (Klipper's action:prompt). The
 // prototype's Prompt page; the close mark ends the prompt without an answer.
@@ -137,11 +140,22 @@ export component PromptDialog inherits Rectangle {
     in property <string> text;
     in property <[PromptButton]> buttons;
     in property <bool> hold-stop: true;
+    in property <bool> palette;
+    in property <int> body-count;
+    in property <int> footer-count;
     callback pressed(string);
     callback closed;
     callback emergency-stop;
     Backdrop { }
-    Rectangle {
+    if root.buttons.length > 3 || root.palette: PromptGridDialog {
+        title: root.title; text: root.text; buttons: root.buttons;
+        palette: root.palette; body-count: root.body-count; footer-count: root.footer-count;
+        closable: root.closable; hold-stop: root.hold-stop;
+        pressed(code) => { root.pressed(code); }
+        closed => { root.closed(); }
+        emergency-stop => { root.emergency-stop(); }
+    }
+    if root.buttons.length <= 3 && !root.palette: Rectangle {
         width: 608px;
         height: body.preferred-height;
         x: (parent.width - self.width) / 2;

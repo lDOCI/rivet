@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.1.21"
+version = "0.1.22"
 edition = "2021"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/lDOCI/rivet"
@@ -15,6 +15,7 @@ model = { path = "crates/model" }
 fbdev-platform = { path = "crates/fbdev-platform" }
 
 anyhow = "1"
+portable-atomic = "1.15"
 slint = { version = "1.18", default-features = false, features = ["std", "compat-1-2"] }
 slint-build = "1.18"
 thiserror = "2"

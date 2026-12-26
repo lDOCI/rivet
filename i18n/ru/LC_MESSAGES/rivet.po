@@ -2523,3 +2523,132 @@ msgstr "Готово в {}"
 
 msgid "Printer · {}"
 msgstr "Принтер · {}"
+
+msgid "No Spoolman assignment"
+msgstr "Без привязки Spoolman"
+
+msgid "Tool number (T)"
+msgstr "Номер инструмента T"
+
+msgid "slots, load, unload"
+msgstr "катушки, загрузка, выгрузка"
+
+msgid "Slot {}"
+msgstr "Катушка {}"
+
+msgid "In nozzle"
+msgstr "В сопле"
+
+msgid "Unknown"
+msgstr "Нет данных"
+
+msgid "Ready"
+msgstr "Готово"
+
+msgid "Empty"
+msgstr "Пусто"
+
+msgid "Native screen mode: IFS is read-only here. IFS control requires DISPLAY_OFF."
+msgstr "В режиме родного экрана доступен просмотр IFS. Для управления нужен DISPLAY_OFF."
+
+msgid "IFS is unavailable. Check its connection and firmware status."
+msgstr "IFS недоступен. Проверьте подключение и статус в прошивке."
+
+msgid "The command may still be running. Check before starting another operation."
+msgstr "Команда ещё может выполняться. Проверьте её перед новым запуском."
+
+msgid "IFS is loading / unloading filament…"
+msgstr "IFS загружает / выгружает филамент…"
+
+msgid "IFS is busy with a firmware operation…"
+msgstr "IFS выполняет команду прошивки…"
+
+msgid "Waiting for IFS status…"
+msgstr "Ждём статус IFS…"
+
+msgid "Pause the print before changing filament."
+msgstr "Для замены филамента поставьте печать на паузу."
+
+msgid "Operation complete"
+msgstr "Операция завершена"
+
+msgid "Slot {} · {}"
+msgstr "Катушка {} · {}"
+
+msgid "Waiting for slot data…"
+msgstr "Ждём данные катушек…"
+
+msgid "Colour"
+msgstr "Цвет"
+
+msgid "Tool → slot"
+msgstr "T → катушка"
+
+msgid "Load"
+msgstr "Загрузить"
+
+msgid "Unload"
+msgstr "Выгрузить"
+
+msgid "Check operation"
+msgstr "Проверить операцию"
+
+msgid "Clear IFS error"
+msgstr "Сбросить ошибку IFS"
+
+msgid "A compatible update package is currently unavailable"
+msgstr "Подходящее обновление пока недоступно"
+
+msgid "Type"
+msgstr "Тип"
+
+msgid "Checking the compatible update package…"
+msgstr "Проверяем подходящий пакет обновления…"
+
+msgid "Slot {} colour"
+msgstr "Цвет катушки {}"
+
+msgid "Filament is already loaded?"
+msgstr "Пруток уже в экструдере?"
+
+msgid "Tell Z-Mod that slot {} is in the extruder. This only updates the slot number; the motors will not move."
+msgstr "Указать Z-Mod, что в экструдер заправлена катушка {}. Моторы двигаться не будут."
+
+msgid "Use slot {}"
+msgstr "Это катушка {}"
+
+msgid "External spool"
+msgstr "Внешняя катушка"
+
+msgid "This print uses the external spool"
+msgstr "Печать с внешней катушки"
+
+msgid "Selected for the next print from Rivet"
+msgstr "Выбрана для следующей печати"
+
+msgid "Print with one spool, without IFS"
+msgstr "Одна катушка без IFS"
+
+msgid "Feed the filament directly into the extruder. All colours in the file will use this spool."
+msgstr "Заправьте пруток напрямую в экструдер. Все цвета модели будут печататься этой катушкой."
+
+msgid "The choice applies once, only to a print started here. Z-Mod's saved settings stay unchanged."
+msgstr "Выбор действует на одну печать, запущенную с Rivet. Сохранённые настройки Z-Mod не меняются."
+
+msgid "Waiting for the printer to confirm the start…"
+msgstr "Ждём подтверждения запуска от принтера…"
+
+msgid "Load filament"
+msgstr "Заправить пруток"
+
+msgid "Use normal printer settings"
+msgstr "Вернуть обычный режим"
+
+msgid "Use for the next print"
+msgstr "Выбрать для следующей печати"
+
+msgid "Saving spool data…"
+msgstr "Сохраняем данные катушки…"
+
+msgid "Already loaded"
+msgstr "Уже заправлена"

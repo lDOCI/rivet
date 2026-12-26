@@ -8,17 +8,21 @@ pub mod config;
 pub mod engine;
 pub mod filament;
 pub mod files;
+pub mod ifs;
 pub mod logfile;
 pub mod macros;
 pub mod operation;
+pub mod prompts;
 pub mod resonance;
 pub mod resume;
 pub mod sound;
+pub mod spool_color;
 pub mod sweep_progress;
 pub mod theme;
 pub mod thumbs;
 pub mod timezone;
 pub mod touchcal;
+pub mod updates;
 pub mod wifi;
 
 /// Interface language: `--lang ru`, else `RIVET_LANG`, else the `LANG` of the
@@ -92,3 +96,5 @@ mod tests {
         assert_eq!(language(None, None, None), "en");
     }
 }
+
+pub mod external_spool;

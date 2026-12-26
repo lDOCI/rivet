@@ -1,3 +1,5 @@
+#[cfg(all(feature = "fbdev", target_os = "linux"))]
+mod prune;
 #[cfg(all(feature = "fbdev", not(target_os = "linux")))]
 compile_error!("the `fbdev` backend is Linux-only: build it for the printer with `cargo printer`");
 
@@ -24,6 +26,8 @@ fn main() -> anyhow::Result<()> {
     fbdev_platform::touch_state::set_correction(rivet::touchcal::load());
 
     let ui = AppWindow::new()?;
+    #[cfg(all(feature = "fbdev", target_os = "linux"))]
+    prune::after_start();
     // --lang, RIVET_LANG, rivet.toml, then the system's LANG.
     let lang_arg = flag_value("--lang");
     let lang_env = std::env::var("RIVET_LANG").ok();
@@ -169,6 +173,42 @@ fn wire_callbacks(ui: &AppWindow, tx: &mpsc::UnboundedSender<Command>) {
         }
     };
 
+    {
+        let tx = tx.clone();
+        let weak = ui.as_weak();
+        ui.on_ifs_action(move |name, slot, value| {
+            let Some(action) = rivet::ifs::Action::parse(&name, &value) else {
+                return;
+            };
+            let Some(ui) = weak.upgrade() else { return };
+            if ui.get_ifs_start_busy() || ui.get_extrude_busy() || ui.get_resume_busy() {
+                return;
+            }
+            show_operation(&ui, action.operation());
+            let _ = tx.send(Command::Ifs { action, slot });
+        });
+    }
+    {
+        let tx = tx.clone();
+        let weak = ui.as_weak();
+        ui.on_ifs_color(move |slot, color| {
+            let Some(ui) = weak.upgrade() else { return };
+            if ui.get_ifs_start_busy() || ui.get_extrude_busy() || ui.get_resume_busy() {
+                return;
+            }
+            show_operation(&ui, rivet::operation::Kind::Configure);
+            let hex = format!(
+                "{:02X}{:02X}{:02X}",
+                color.red(),
+                color.green(),
+                color.blue()
+            );
+            let _ = tx.send(Command::Ifs {
+                action: rivet::ifs::Action::SetColor(hex),
+                slot,
+            });
+        });
+    }
     ui.on_home_all(send(Command::HomeAll));
     ui.on_pause_print(send(Command::Pause));
     {
@@ -176,7 +216,11 @@ fn wire_callbacks(ui: &AppWindow, tx: &mpsc::UnboundedSender<Command>) {
         let weak = ui.as_weak();
         ui.on_resume_print(move || {
             let Some(ui) = weak.upgrade() else { return };
-            if ui.get_extrude_busy() || ui.get_resume_busy() || ui.get_print_state() != "paused" {
+            if ui.get_ifs_start_busy()
+                || ui.get_extrude_busy()
+                || ui.get_resume_busy()
+                || ui.get_print_state() != "paused"
+            {
                 return;
             }
             show_operation(&ui, rivet::operation::Kind::Resume);
@@ -186,8 +230,18 @@ fn wire_callbacks(ui: &AppWindow, tx: &mpsc::UnboundedSender<Command>) {
     ui.on_cancel_print(send(Command::Cancel));
     {
         let tx = tx.clone();
+        let weak = ui.as_weak();
         ui.on_start_print(move |file| {
-            let _ = tx.send(Command::StartPrint(file.to_string()));
+            let Some(ui) = weak.upgrade() else { return };
+            if ui.get_ifs_start_busy() || ui.get_extrude_busy() || ui.get_resume_busy() {
+                return;
+            }
+            let cmd = if ui.get_has_ifs() && ui.get_ifs_external_next() {
+                Command::StartExternal(file.to_string())
+            } else {
+                Command::StartPrint(file.to_string())
+            };
+            let _ = tx.send(cmd);
         });
     }
     {
@@ -229,7 +283,7 @@ fn wire_callbacks(ui: &AppWindow, tx: &mpsc::UnboundedSender<Command>) {
         let weak = ui.as_weak();
         ui.on_extrude(move |length, speed, heat| {
             let Some(ui) = weak.upgrade() else { return };
-            if ui.get_extrude_busy() || ui.get_resume_busy() {
+            if ui.get_ifs_start_busy() || ui.get_extrude_busy() || ui.get_resume_busy() {
                 return;
             }
             show_operation(
@@ -413,7 +467,7 @@ fn wire_callbacks(ui: &AppWindow, tx: &mpsc::UnboundedSender<Command>) {
             if !script.is_empty() {
                 if let Some(kind) = rivet::operation::macro_kind(script) {
                     let Some(ui) = weak.upgrade() else { return };
-                    if ui.get_extrude_busy() || ui.get_resume_busy() {
+                    if ui.get_ifs_start_busy() || ui.get_extrude_busy() || ui.get_resume_busy() {
                         return;
                     }
                     if kind == rivet::operation::Kind::Resume && ui.get_print_state() != "paused" {
