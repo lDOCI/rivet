@@ -69,4 +69,14 @@ jobs:
           gh release upload "$TAG" dist/rivet-ad5x.zip
           gh release upload "$TAG" "dist/rivet-$TAG-usb.zip" "dist/rivet-$TAG-usb-remove.zip" \
             "dist/rivet-$TAG-installer.tar.gz"
+          # Older AD5M KlipperMod clients use the first REST asset.
+          ID=$(gh release view "$TAG" --json databaseId --jq '.databaseId')
+          gh api "repos/$GITHUB_REPOSITORY/releases/$ID" | python3 -c '
+          import json, sys
+          release = json.load(sys.stdin)
+          names = [a["name"] for a in release["assets"] if a["state"] == "uploaded"]
+          if (not release["draft"] or len(names) != len(release["assets"])
+                  or names[:1] != ["rivet-ad5m.zip"] or "rivet-ad5x.zip" not in names):
+              sys.exit(f"Unsafe draft for printer updates: {names}")
+          '
           gh release edit "$TAG" --draft=false --latest
