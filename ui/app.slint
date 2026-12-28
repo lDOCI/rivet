@@ -476,6 +476,11 @@ export component AppWindow inherits Window {
 
     // Current screen. Rail sections: home, control, tools, settings, messages.
     in-out property <string> screen: "home";
+    private property <string> fans-back: "control";
+    function open-fans() {
+        root.fans-back = root.screen;
+        root.screen = "fans";
+    }
 
     // Open the keypad for one of the tuning values: "speed" | "flow" | "z" | "pa".
     function open-tune-keypad(what: string) {
@@ -585,6 +590,10 @@ export component AppWindow inherits Window {
     // Rivet's settings (saved in Moonraker's database by setting-changed).
     in-out property <int> set-sleep: 2;
     in-out property <bool> set-awake: true;
+    in-out property <bool> show-print-light;
+    in-out property <bool> show-print-fan;
+    in-out property <bool> show-ambient-fan;
+    in property <bool> has-part-fan;
     in-out property <bool> large-text <=> Tokens.readable;
     in-out property <bool> set-lock-print;
     in-out property <string> set-pin;
@@ -788,7 +797,8 @@ export component AppWindow inherits Window {
             has-devices: root.power-rows.length > 0 || root.pin-rows.length > 0;
             open(target) => {
                 if (target == "zoffset") { root.tune-z-start = root.z-offset; }
-                if (target == "ifs" || target == "fans" || target == "heating" || target == "motion" || target == "extruder" || target == "light" || target == "speed" || target == "zoffset" || target == "devices") { root.screen = target; }
+                if (target == "fans") { root.open-fans(); }
+                else if (target == "ifs" || target == "heating" || target == "motion" || target == "extruder" || target == "light" || target == "speed" || target == "zoffset" || target == "devices") { root.screen = target; }
             }
         }
         if root.ready && root.screen == "light": LightForm {
@@ -1378,6 +1388,12 @@ export component AppWindow inherits Window {
             sleep-sel: root.set-sleep;
             awake-on: root.set-awake;
             readable-on: root.large-text;
+            print-light-shown: root.has-light;
+            print-light-on: root.show-print-light;
+            print-fan-shown: root.has-part-fan;
+            print-fan-on: root.show-print-fan;
+            ambient-fan-shown: root.has-part-fan;
+            ambient-fan-on: root.show-ambient-fan;
             back => { root.screen = "settings"; }
             theme-value: root.theme-accents.length > 0 ? root.theme-accents[root.theme-accent].name + " · " + root.theme-bases[root.theme-base].name : "";
             init => { root.theme-open(); }
@@ -1388,7 +1404,29 @@ export component AppWindow inherits Window {
                 if (key == "theme") { root.theme-open(); root.screen = "set-theme"; }
             }
             picked(key, i) => { if (key == "sleep") { root.set-sleep = i; root.setting-changed("screen_sleep_min", ["1", "5", "10", "30", "0"][i]); } }
-            toggled(key, on) => { if (key == "readable") { root.large-text = on; root.theme-pick(root.theme-accent, root.theme-base); root.setting-changed("large_text", on ? "1" : "0"); } if (key == "awake") { root.set-awake = on; root.setting-changed("awake_print", on ? "1" : "0"); } }
+            toggled(key, on) => {
+                if (key == "readable") {
+                    root.large-text = on;
+                    root.theme-pick(root.theme-accent, root.theme-base);
+                    root.setting-changed("large_text", on ? "1" : "0");
+                }
+                if (key == "print-light") {
+                    root.show-print-light = on;
+                    root.setting-changed("show_print_light", on ? "1" : "0");
+                }
+                if (key == "print-fan") {
+                    root.show-print-fan = on;
+                    root.setting-changed("show_print_fan", on ? "1" : "0");
+                }
+                if (key == "ambient-fan") {
+                    root.show-ambient-fan = on;
+                    root.setting-changed("show_ambient_fan", on ? "1" : "0");
+                }
+                if (key == "awake") {
+                    root.set-awake = on;
+                    root.setting-changed("awake_print", on ? "1" : "0");
+                }
+            }
         }
         if root.ready && root.screen == "set-theme": ThemeScreen {
             accents: root.theme-accents;
@@ -1574,7 +1612,7 @@ export component AppWindow inherits Window {
             extras: root.fan-extras;
             autos: root.fan-autos;
             air-mode <=> root.air-mode;
-            back => { root.screen = "control"; }
+            back => { root.screen = root.fans-back; }
             set-fan(object, v) => { root.set-fan(object, v); }
             set-air(mode) => { root.set-air(mode); }
         }
@@ -1647,7 +1685,7 @@ export component AppWindow inherits Window {
             activate(key) => {
                 if (key == "save-z") { root.save-z-offset(); }
                 if (key == "temps") { root.screen = "heating"; }
-                if (key == "fans") { root.screen = "fans"; }
+                if (key == "fans") { root.open-fans(); }
                 if (key == "reset-speed") { root.set-speed(100); root.set-flow(100); }
             }
         }
@@ -1667,6 +1705,12 @@ export component AppWindow inherits Window {
             resume => { root.resume-print(); }
         }
         if root.ready && root.screen == "home" && root.busy && !root.runout: PrintingScreen {
+            show-light: root.show-print-light && root.has-light;
+            light-on: root.light-on;
+            toggle-light => { root.set-light-level(root.light-on ? 0 : 100); }
+            open-fans => { root.open-fans(); }
+            show-fan: root.show-print-fan && root.has-part-fan;
+            fan-percent: root.fan-percent;
             has-ifs: root.has-ifs;
             ifs-slots: root.ifs-slots;
             ifs-online: root.ifs-online;
@@ -2086,6 +2130,8 @@ export component AppWindow inherits Window {
     }
     // Above everything, rail included; a touch closes it and presses nothing below.
     if root.ambient && root.busy: AmbientScreen {
+        show-fan: root.show-ambient-fan && root.has-part-fan;
+        fan-percent: root.fan-percent;
         progress: root.progress;
         remaining-minutes: root.remaining-minutes;
         eta-clock: root.eta-clock;

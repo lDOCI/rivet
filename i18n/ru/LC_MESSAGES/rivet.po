@@ -2509,6 +2509,24 @@ msgstr "Продолжить · {}°"
 msgid "Keep {}°"
 msgstr "Оставить {}°"
 
+msgid "Print light shortcut"
+msgstr "Свет при печати"
+
+msgid "show the light switch on Home"
+msgstr "показывать кнопку света на главной"
+
+msgid "Fan on screensaver"
+msgstr "Обдув на заставке"
+
+msgid "show the percentage below temperatures"
+msgstr "показывать процент под температурами"
+
+msgid "Print fan indicator"
+msgstr "Обдув при печати"
+
+msgid "show the requested fan percentage on Home"
+msgstr "показывать заданный процент на главной"
+
 msgid "Large text"
 msgstr "Крупный текст"
 

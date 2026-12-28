@@ -2558,9 +2558,15 @@ async fn load_settings(
             .and_then(|h| u32::from_str_radix(h, 16).ok())
     };
     let (own_accent, own_base) = (own("theme_accent_rgb"), own("theme_base_rgb"));
+    let show_print_light = flag("show_print_light");
+    let show_print_fan = flag("show_print_fan");
+    let show_ambient_fan = flag("show_ambient_fan");
     let large_text = saved["large_text"].as_bool().unwrap_or(false);
     let _ = ui.upgrade_in_event_loop(move |ui| {
         ui.set_large_text(large_text);
+        ui.set_show_print_light(show_print_light);
+        ui.set_show_print_fan(show_print_fan);
+        ui.set_show_ambient_fan(show_ambient_fan);
         crate::theme::set_own(own_accent, own_base);
         crate::theme::apply(&ui, accent, base);
     });
@@ -4038,6 +4044,7 @@ fn push(ui: &slint::Weak<AppWindow>, s: Snapshot) {
             })
             .collect();
         replace_if_changed(&ui.get_pin_rows(), pins, |m| ui.set_pin_rows(m));
+        ui.set_has_part_fan(s.fans.iter().any(|f| f.kind == model::FanKind::Part));
         ui.set_fan_percent(s.fan_percent.round() as i32);
         set_fans(&ui, &s.fans, s.air_mode.is_some());
         ui.set_air_mode(s.air_mode.map_or(-1, i32::from));

@@ -2,6 +2,26 @@
 
 Each release's section is also its description on GitHub. [Русский — ниже в каждом разделе.]
 
+## v0.1.23-alpha
+
+- In Settings → Screen, choose whether to show the light switch and part fan
+  percentage during printing. Tap the fan to adjust it. Back returns to the
+  screen you came from.
+- The screensaver has its own fan setting. All three options default to off.
+  The percentage shows the requested fan power, not measured RPM.
+- The universal update for AD5M, AD5M Pro and AD5X is now called `rivet-ff.zip`.
+  AD5X support remains experimental on Z-Mod. USB and SSH installers are for
+  AD5M and AD5M Pro only.
+
+- В «Настройки → Экран» можно включить кнопку света и процент обдува на
+  экране печати. Нажмите на обдув, чтобы отрегулировать его. Кнопка «Назад»
+  вернёт на экран, с которого вы открыли вентиляторы.
+- Обдув на заставке включается отдельно. По умолчанию все три опции выключены.
+  Процент показывает заданную мощность. По нему нельзя определить, вращается ли вентилятор.
+- Общий архив обновления для 5M, 5M Pro и 5X теперь называется `rivet-ff.zip`.
+  Поддержка 5X на Z-Mod пока экспериментальная. Установщики для USB и SSH
+  предназначены только для 5M и 5M Pro.
+
 ## v0.1.22-alpha
 
 - Rivet FF now supports experimental AD5X operation on Z-Mod. See the active IFS

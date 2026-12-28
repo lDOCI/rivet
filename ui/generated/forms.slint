@@ -1065,6 +1065,18 @@ export component ScreenForm inherits FormScreen {
     in property <bool> readable-shown: true;
     in property <string> readable-sub: @tr("larger labels and high contrast");
     in property <bool> readable-on;
+    // Свет при печати
+    in property <bool> print-light-shown: true;
+    in property <string> print-light-sub: @tr("show the light switch on Home");
+    in property <bool> print-light-on;
+    // Обдув при печати
+    in property <bool> print-fan-shown: true;
+    in property <string> print-fan-sub: @tr("show the requested fan percentage on Home");
+    in property <bool> print-fan-on;
+    // Обдув на заставке
+    in property <bool> ambient-fan-shown: true;
+    in property <string> ambient-fan-sub: @tr("show the percentage below temperatures");
+    in property <bool> ambient-fan-on;
     // Яркость
     in property <bool> brightness-shown: true;
     in property <float> brightness-value: 10;
@@ -1107,6 +1119,9 @@ export component ScreenForm inherits FormScreen {
     bars: [{ key: "brightness", title: @tr("Brightness"), value: root.brightness-value, source: root.brightness-source, min: 10, max: 100, step: 5, big-step: 9, unit: "%", off-at-zero: false, shown: root.brightness-shown }];
     rows: [
         { kind: "toggle", key: "readable", title: @tr("Large text"), sub: root.readable-sub, shown: root.readable-shown, on: root.readable-on },
+        { kind: "toggle", key: "print-light", title: @tr("Print light shortcut"), sub: root.print-light-sub, shown: root.print-light-shown, on: root.print-light-on },
+        { kind: "toggle", key: "print-fan", title: @tr("Print fan indicator"), sub: root.print-fan-sub, shown: root.print-fan-shown, on: root.print-fan-on },
+        { kind: "toggle", key: "ambient-fan", title: @tr("Fan on screensaver"), sub: root.ambient-fan-sub, shown: root.ambient-fan-shown, on: root.ambient-fan-on },
         { kind: "seg", key: "sleep", title: @tr("Sleep after, min"), sub: root.sleep-sub, shown: root.sleep-shown, opts: ["1", "5", "10", "30", "∞"], sel: root.sleep-sel },
         { kind: "toggle", key: "awake", title: @tr("Stay on while printing"), sub: root.awake-sub, shown: root.awake-shown, on: root.awake-on },
         { kind: "seg", key: "rotate", title: @tr("Rotation"), sub: root.rotate-sub, shown: root.rotate-shown, opts: ["0°", "90°", "180°", "270°"], sel: root.rotate-sel },

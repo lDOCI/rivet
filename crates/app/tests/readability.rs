@@ -72,3 +72,74 @@ fn pinned_pid_action_is_unique_keeps_both_heaters_and_blocks_another_run() {
     start();
     assert_eq!(scripts.borrow().len(), 1);
 }
+
+#[test]
+fn print_shortcuts_are_independent_and_light_follows_printer_state() {
+    i_slint_backend_testing::init_no_event_loop();
+    let ui = AppWindow::new().unwrap();
+    rivet::apply_language("en");
+    ui.set_link_state("ready".into());
+    ui.set_screen("set-screen".into());
+    ui.set_has_part_fan(true);
+    ui.set_has_light(true);
+    ui.show().unwrap();
+    let saved = Rc::new(RefCell::new(Vec::new()));
+    let sink = saved.clone();
+    ui.on_setting_changed(move |key, value| {
+        sink.borrow_mut().push((key.to_string(), value.to_string()))
+    });
+    let click = |label: &str| {
+        ElementHandle::find_by_accessible_label(&ui, label)
+            .next()
+            .unwrap()
+            .invoke_accessible_default_action();
+    };
+    assert!(!ui.get_show_print_fan() && !ui.get_show_print_light());
+    assert!(!ui.get_show_ambient_fan());
+    click("Fan on screensaver");
+    assert!(ui.get_show_ambient_fan() && !ui.get_show_print_fan());
+    assert_eq!(
+        saved.borrow().last(),
+        Some(&("show_ambient_fan".into(), "1".into()))
+    );
+    for enabled in [true, false, true] {
+        let value = if enabled { "1" } else { "0" };
+        click("Print light shortcut");
+        assert_eq!(ui.get_show_print_light(), enabled);
+        assert_ne!(ui.get_show_print_fan(), enabled);
+        assert_eq!(
+            saved.borrow().last(),
+            Some(&("show_print_light".into(), value.into()))
+        );
+        click("Print fan indicator");
+        assert_eq!(ui.get_show_print_fan(), enabled);
+        assert_eq!(
+            saved.borrow().last(),
+            Some(&("show_print_fan".into(), value.into()))
+        );
+    }
+
+    assert!(ui.get_show_ambient_fan());
+    click("Fan on screensaver");
+    assert!(!ui.get_show_ambient_fan() && ui.get_show_print_fan());
+    assert_eq!(
+        saved.borrow().last(),
+        Some(&("show_ambient_fan".into(), "0".into()))
+    );
+    let levels = Rc::new(RefCell::new(Vec::new()));
+    let out = levels.clone();
+    ui.on_set_light_level(move |level| out.borrow_mut().push(level));
+    ui.set_screen("home".into());
+    ui.set_print_state("printing".into());
+    ui.set_light_on(true);
+    click("Light");
+    ui.set_light_on(false);
+    ui.set_print_state("paused".into());
+    ui.set_large_text(true);
+    click("Light");
+    assert_eq!(*levels.borrow(), [0.0, 100.0]);
+    ui.set_has_light(false);
+    assert!(ElementHandle::find_by_accessible_label(&ui, "Light")
+        .next()
+        .is_none());
+}

@@ -76,3 +76,58 @@ fn touch_calibration_measures_and_fixes_the_miss() {
     assert!(ui.get_cal_miss_after() < 1.0);
     rivet::touchcal::undo();
 }
+
+#[test]
+fn fan_shortcut_returns_to_the_screen_that_opened_it() {
+    i_slint_backend_testing::init_no_event_loop();
+    let ui = AppWindow::new().unwrap();
+    ui.window().set_size(slint::PhysicalSize::new(800, 480));
+    rivet::apply_language("en");
+    ui.set_link_state("ready".into());
+    ui.set_has_part_fan(true);
+    ui.set_show_print_fan(true);
+    ui.set_has_light(true);
+    ui.set_show_print_light(true);
+    ui.show().unwrap();
+    for (screen, state, large, x, y) in [
+        ("home", "printing", false, 500.0, 320.0),
+        ("home", "paused", true, 700.0, 40.0),
+        ("control", "printing", false, 700.0, 180.0),
+        ("tune", "printing", false, 400.0, 340.0),
+    ] {
+        ui.set_large_text(large);
+        ui.set_print_state(state.into());
+        ui.set_screen(screen.into());
+        if screen == "tune" {
+            // Fans is the penultimate row, below the fold.
+            ui.window().dispatch_event(WindowEvent::PointerScrolled {
+                position: LogicalPosition::new(420.0, 250.0),
+                delta_x: 0.0,
+                delta_y: -800.0,
+            });
+        }
+        tap(&ui, x, y);
+        assert_eq!(ui.get_screen(), "fans");
+        tap(&ui, 150.0, 45.0);
+        assert_eq!(ui.get_screen(), screen);
+    }
+}
+
+#[test]
+fn ambient_fan_is_read_only_and_tapping_wakes_the_print_screen() {
+    i_slint_backend_testing::init_no_event_loop();
+    let ui = AppWindow::new().unwrap();
+    ui.window().set_size(slint::PhysicalSize::new(800, 480));
+    ui.set_link_state("ready".into());
+    ui.set_has_part_fan(true);
+    ui.set_show_ambient_fan(true);
+    ui.set_fan_percent(20);
+    ui.set_print_state("printing".into());
+    ui.set_screen("control".into());
+    ui.set_ambient(true);
+    ui.show().unwrap();
+    tap(&ui, 510.0, 360.0);
+    assert!(!ui.get_ambient());
+    assert_eq!(ui.get_screen(), "home");
+    assert!(!ui.get_show_print_fan());
+}

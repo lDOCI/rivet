@@ -173,6 +173,20 @@ fn main() -> anyhow::Result<()> {
     let mut buf = vec![Rgb8Pixel::default(); (WIDTH * HEIGHT) as usize];
     for screen in screens {
         show(&ui, screen);
+        if let Ok(state) = std::env::var("RIVET_PRINT_LIGHT") {
+            ui.set_show_print_light(true);
+            ui.set_has_light(true);
+            ui.set_light_on(state == "on");
+        }
+        if let Some(percent) = std::env::var("RIVET_PRINT_FAN_PERCENT")
+            .ok()
+            .and_then(|v| v.parse::<i32>().ok())
+        {
+            ui.set_show_print_fan(true);
+            ui.set_show_ambient_fan(std::env::var_os("RIVET_AMBIENT_FAN").is_some());
+            ui.set_has_part_fan(true);
+            ui.set_fan_percent(percent);
+        }
         slint::platform::update_timers_and_animations();
         window.request_redraw();
         window.draw_if_needed(|renderer| {

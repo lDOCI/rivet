@@ -7,6 +7,12 @@ import { Thumb } from "../kit/thumb.slint";
 import { IfsSummary } from "../kit/ifs-summary.slint";
 import { IfsSlot } from "ifs.slint";
 
+component PrintCaption inherits Text {
+    color: Tokens.text-dim;
+    font-size: Tokens.caption;
+    vertical-alignment: center;
+}
+
 component HeaterChip inherits Rectangle {
     in property <string> name;
     in property <float> current;
@@ -28,12 +34,70 @@ component HeaterChip inherits Rectangle {
                 background: root.target > 0 ? Tokens.heat-2 : Tokens.text-faint;
             }
         }
-        Text { text: root.name; color: Tokens.text-dim; font-size: Tokens.caption; vertical-alignment: center; horizontal-stretch: 1; }
+        PrintCaption { text: root.name; horizontal-stretch: 1; }
         Text { text: round(root.current) + "°"; color: Tokens.text; font-size: Tokens.readable ? 23px : 19px; font-weight: 700; vertical-alignment: center; }
     }
 }
 
+component PrintLight inherits Rectangle {
+    in property <bool> on;
+    callback toggle();
+    accessible-role: switch;
+    accessible-label: @tr("Light");
+    accessible-checked: root.on;
+    accessible-action-default => { root.toggle(); }
+    border-radius: Tokens.r-s;
+    background: touch.pressed ? Tokens.surface-2 : Tokens.surface-1;
+    HorizontalLayout {
+        padding-left: Tokens.readable ? 10px : 14px;
+        padding-right: Tokens.readable ? 10px : 14px;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            Icon { d: Icons.bulb; size: 22px; color: root.on ? #fbbf24 : #929ca8; }
+        }
+        PrintCaption { text: @tr("Light"); horizontal-stretch: 1; }
+    }
+    touch := TouchArea { clicked => { root.toggle(); } }
+}
+
+component FanReadout inherits Rectangle {
+    in property <int> percent;
+    private property <int> level: clamp(root.percent, 0, 100);
+    callback open();
+    accessible-role: button;
+    accessible-label: @tr("Part fan");
+    accessible-action-default => { root.open(); }
+    background: touch.pressed ? Tokens.surface-2 : Tokens.surface-1;
+    border-radius: Tokens.readable ? 17px : Tokens.r-s;
+    HorizontalLayout {
+        padding-left: Tokens.readable ? 10px : 14px;
+        padding-right: Tokens.readable ? 10px : 14px;
+        spacing: 10px;
+        if !Tokens.readable: VerticalLayout {
+            alignment: center;
+            Icon { d: Icons.fan; size: 22px; color: root.level > 0 ? Tokens.accent : Tokens.text-dim; }
+        }
+        PrintCaption { text: @tr("Part fan"); horizontal-stretch: 1; }
+        Text {
+            text: root.level + "%";
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            color: Tokens.text;
+            font-size: Tokens.readable ? 21px : 19px;
+            font-weight: 700;
+        }
+    }
+    touch := TouchArea { clicked => { root.open(); } }
+}
+
 export component PrintingScreen inherits Rectangle {
+    in property <bool> show-light;
+    in property <bool> light-on;
+    callback toggle-light();
+    callback open-fans();
+    in property <bool> show-fan;
+    in property <int> fan-percent;
     horizontal-stretch: 1;
     in property <bool> has-ifs;
     in property <[IfsSlot]> ifs-slots;
@@ -185,12 +249,30 @@ export component PrintingScreen inherits Rectangle {
                         }
                     }
                 }
+                // Large text needs the space below the heaters for two rows of actions.
+                if root.show-fan && Tokens.readable: FanReadout {
+                    x: parent.width - self.width;
+                    width: 156px;
+                    height: 34px;
+                    percent: root.fan-percent;
+                    open => { root.open-fans(); }
+                }
             }
             HorizontalLayout {
-                alignment: start;
+                alignment: root.show-light && Tokens.readable ? LayoutAlignment.stretch : LayoutAlignment.start;
                 spacing: 2px;
                 Text { text: round(root.progress * 100); color: Tokens.text; font-size: Tokens.readable ? 72px : 92px; font-weight: 800; vertical-alignment: bottom; }
                 Text { text: "%"; color: Tokens.text-dim; font-size: 44px; font-weight: 700; vertical-alignment: bottom; }
+                if root.show-light && Tokens.readable: Rectangle { horizontal-stretch: 1; }
+                if root.show-light && Tokens.readable: VerticalLayout {
+                    alignment: center;
+                    PrintLight {
+                        width: 128px;
+                        height: 66px;
+                        on: root.light-on;
+                        toggle => { root.toggle-light(); }
+                    }
+                }
             }
             // Time left from the pace so far; before that, how long it has run.
             Text {
@@ -219,7 +301,26 @@ export component PrintingScreen inherits Rectangle {
             HorizontalLayout {
                 spacing: 8px;
                 HeaterChip { name: @tr("Nozzle"); current: root.nozzle; target: root.nozzle-target; }
-                HeaterChip { name: @tr("Bed"); current: root.bed; target: root.bed-target; }
+                bed-chip := HeaterChip { name: @tr("Bed"); current: root.bed; target: root.bed-target; }
+            }
+            if (root.show-fan || root.show-light) && !Tokens.readable: Rectangle {
+                height: 64px;
+                if root.show-fan: FanReadout {
+                    x: 0px;
+                    y: 8px;
+                    height: 56px;
+                    width: bed-chip.x - 8px;
+                    percent: root.fan-percent;
+                    open => { root.open-fans(); }
+                }
+                if root.show-light: PrintLight {
+                    x: bed-chip.x;
+                    y: 8px;
+                    width: bed-chip.width;
+                    height: bed-chip.height;
+                    on: root.light-on;
+                    toggle => { root.toggle-light(); }
+                }
             }
             Rectangle { vertical-stretch: 1; }
             // Four equal tiles, 84 px high, at the bottom (the prototype's grid); 8 px apart
@@ -359,6 +460,8 @@ export component PrintDoneScreen inherits Rectangle {
 
 // The print screensaver (prototype: Ambient): full screen, no rail, big progress.
 export component AmbientScreen inherits Rectangle {
+    in property <bool> show-fan;
+    in property <int> fan-percent;
     in property <float> progress;
     in property <int> remaining-minutes: -1;
     in property <string> eta-clock;
@@ -442,6 +545,11 @@ export component AmbientScreen inherits Rectangle {
             Rectangle { height: 31px; Rectangle { y: 18px; height: 1px; background: Tokens.surface-1; } }
             if root.layer >= 0 && root.total-layers > 0: Text { text: @tr("layer {} of {}", root.layer, root.total-layers); color: Tokens.text-dim; font-size: Tokens.readable ? 22px : 18px; }
             Text { text: @tr("nozzle {}° · bed {}°", round(root.nozzle), round(root.bed)); color: Tokens.text-dim; font-size: Tokens.readable ? 22px : 18px; }
+            if root.show-fan: Text {
+                text: @tr("Part fan") + " " + clamp(root.fan-percent, 0, 100) + "%";
+                color: Tokens.text-dim;
+                font-size: Tokens.readable ? 22px : 18px;
+            }
         }
     }
     Text {
