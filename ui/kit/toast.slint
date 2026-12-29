@@ -5,19 +5,20 @@ import { Icon } from "controls.slint";
 
 export component Toast inherits Rectangle {
     in property <string> text;
+    in property <bool> success;
     callback dismissed;
     height: 64px;
     border-radius: Tokens.r-m;
-    background: #2a1519;
+    background: root.success ? Tokens.surface-1 : #2a1519;
     border-width: 1px;
-    border-color: #fb4b5e66;
+    border-color: root.success ? Tokens.accent : #fb4b5e66;
     accessible-role: AccessibleRole.text;
     accessible-label: root.text;
     HorizontalLayout {
         padding-left: 18px;
         padding-right: 18px;
         spacing: 12px;
-        Icon { d: "M12 3.5 22 20.5H2z M12 10v4.5 M12 17.5v.5"; size: 26px; color: Tokens.danger; y: (parent.height - self.height) / 2; }
+        Icon { d: root.success ? "M5 12l4 4L19 6" : "M12 3.5 22 20.5H2z M12 10v4.5 M12 17.5v.5"; size: 26px; color: root.success ? Tokens.accent : Tokens.danger; y: (parent.height - self.height) / 2; }
         Text {
             horizontal-stretch: 1;
             text: root.text;

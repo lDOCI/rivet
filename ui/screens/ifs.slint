@@ -4,7 +4,7 @@ import { ScrollList } from "../kit/scroll.slint";
 
 export struct IfsSlot {
     id: int, material: string, summary: string, color: color, dark-ink: bool,
-    present: bool, known: bool, active: bool, tools: string, spool-id: int,
+    present: bool, known: bool, active: bool, in-nozzle: bool, tools: string, spool-id: int,
 }
 component SettingButton inherits Rectangle {
     in property <string> text;
@@ -46,7 +46,7 @@ export component IfsScreen inherits VerticalLayout {
     callback check;
     padding: Tokens.pad;
     spacing: 10px;
-    property <IfsSlot> slot: root.slots.length > root.selected && root.selected >= 0 ? root.slots[root.selected] : { id: 0, material: "?", summary: "?", color: #66707b, dark-ink: false, present: false, known: false, active: false, tools: "", spool-id: 0 };
+    property <IfsSlot> slot: root.slots.length > root.selected && root.selected >= 0 ? root.slots[root.selected] : { id: 0, material: "?", summary: "?", color: #66707b, dark-ink: false, present: false, known: false, active: false, in-nozzle: false, tools: "", spool-id: 0 };
     property <bool> can-edit: root.online && !root.native && root.ready && !root.busy && !root.hardware-busy && root.error == "" && (root.print-state == "standby" || root.print-state == "complete" || root.print-state == "cancelled" || root.print-state == "paused") && root.slot.id > 0;
     property <string> message: root.error != "" ? root.error
                     : root.native ? @tr("Native screen mode: IFS is read-only here. IFS control requires DISPLAY_OFF.")
@@ -72,9 +72,9 @@ export component IfsScreen inherits VerticalLayout {
                 alignment: center;
                 Rectangle {
                     width: 84px; height: 84px; border-radius: 42px;
-                    background: root.slot.color;
-                    border-width: 2px; border-color: root.slot.active ? Tokens.accent : Tokens.line;
-                    Text { text: "" + root.slot.id; color: root.slot.dark-ink ? #0b0d10 : #ffffff;
+                    background: root.slot.present ? root.slot.color : Tokens.surface-1;
+                    border-width: 2px; border-color: root.slot.in-nozzle ? Tokens.accent : Tokens.line;
+                    Text { text: "" + root.slot.id; color: !root.slot.present ? Tokens.text-2 : root.slot.dark-ink ? #0b0d10 : #ffffff;
                         font-size: 40px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; }
                 }
             }
@@ -110,8 +110,8 @@ export component IfsScreen inherits VerticalLayout {
                     padding-left: 14px; padding-right: 14px; spacing: 14px;
                     Rectangle { width: 38px; height: parent.height;
                     Rectangle { width: 38px; height: 38px; y: (parent.height - self.height) / 2; border-radius: 19px;
-                        background: item.color; border-width: 1px; border-color: Tokens.line;
-                        Text { text: "" + item.id; font-size: 22px; font-weight: 800; color: item.dark-ink ? #0b0d10 : #ffffff;
+                        background: item.present ? item.color : Tokens.surface-1; border-width: 1px; border-color: Tokens.line;
+                        Text { text: "" + item.id; font-size: 22px; font-weight: 800; color: !item.present ? Tokens.text-2 : item.dark-ink ? #0b0d10 : #ffffff;
                             horizontal-alignment: center; vertical-alignment: center; }
                     }
                     }
@@ -120,8 +120,8 @@ export component IfsScreen inherits VerticalLayout {
                         Text { text: @tr("Slot {}", item.id); color: Tokens.text; font-size: Tokens.row-title; font-weight: 700; }
                         Text { text: item.material; color: Tokens.text-2; font-size: Tokens.caption; overflow: elide; }
                     }
-                    Text { text: item.active ? @tr("In nozzle") : !item.known ? @tr("Unknown") : item.present ? @tr("Ready") : @tr("Empty");
-                        color: item.active ? Tokens.accent-hi : Tokens.text-2; font-size: Tokens.readable ? 20px : 17px; vertical-alignment: center; }
+                    Text { text: item.in-nozzle ? @tr("In nozzle") : !item.known ? @tr("Unknown") : item.present ? @tr("Ready") : @tr("Empty");
+                        color: item.in-nozzle ? Tokens.accent-hi : Tokens.text-2; font-size: Tokens.readable ? 20px : 17px; vertical-alignment: center; }
                 }
                 TouchArea { clicked => { root.selected = i; } }
             }
@@ -144,5 +144,81 @@ export component IfsScreen inherits VerticalLayout {
         }
         if root.stage == "uncertain": PrimaryButton { horizontal-stretch: 1; text: @tr("Check operation"); clicked => { root.check(); } }
         if root.error != "" && root.can-clear-error: SettingButton { height: Tokens.touch-primary; horizontal-stretch: 1; text: @tr("Clear IFS error"); enabled: !root.busy && !root.hardware-busy && root.print-state != "printing"; clicked => { root.action("clear-error", 0, ""); } }
+    }
+}
+
+export component IfsPalette inherits VerticalLayout {
+    in property <string> title;
+    in property <color> selected;
+    callback picked(color);
+    callback custom;
+    callback back;
+    padding: Tokens.pad;
+    padding-right: 20px;
+    spacing: 8px;
+    horizontal-stretch: 1;
+    property <[{name: string, ink: color}]> choices: [
+        { name: @tr("White"), ink: #FFFFFF },
+        { name: @tr("Grey"), ink: #90959D },
+        { name: @tr("Black"), ink: #161616 },
+        { name: @tr("Brown"), ink: #905334 },
+        { name: @tr("Red"), ink: #F72224 },
+        { name: @tr("Orange"), ink: #FF801F },
+        { name: @tr("Yellow"), ink: #FEF043 },
+        { name: @tr("Lime"), ink: #A2E633 },
+        { name: @tr("Green"), ink: #16A34A },
+        { name: @tr("Turquoise"), ink: #14B8A6 },
+        { name: @tr("Sky blue"), ink: #54BEFF },
+        { name: @tr("Blue"), ink: #2455EC },
+        { name: @tr("Purple"), ink: #8735D8 },
+        { name: @tr("Magenta"), ink: #D31A95 },
+        { name: @tr("Pink"), ink: #FF93BC },
+        { name: @tr("Your own"), ink: #000000 },
+    ];
+    Header { title: root.title; back-clicked => { root.back(); } }
+    for row in 4: HorizontalLayout {
+        spacing: 8px;
+        vertical-stretch: 1;
+        for col in 4: Rectangle {
+            horizontal-stretch: 1;
+            property <int> idx: row * 4 + col;
+            property <bool> own: idx == root.choices.length - 1;
+            property <color> ink: root.choices[idx].ink;
+            property <bool> chosen: !own && ink == root.selected;
+            border-radius: Tokens.r-m;
+            background: touch.pressed ? Tokens.surface-3 : chosen ? Tokens.accent-soft : Tokens.surface-1;
+            border-width: chosen ? 2px : 0px;
+            border-color: Tokens.accent;
+            accessible-role: button;
+            accessible-label: root.choices[idx].name;
+            accessible-action-default => { activate(); }
+            function activate() {
+                if (own) { root.custom(); } else { root.picked(ink); }
+            }
+            if !own: Rectangle {
+                x: (parent.width - self.width) / 2; y: 7px;
+                width: 46px; height: 46px; border-radius: 23px;
+                background: parent.ink;
+                border-width: 1px; border-color: #89929e;
+            }
+            if own: Rectangle {
+                x: (parent.width - self.width) / 2; y: 7px;
+                width: 46px; height: 46px;
+                for i in 6: Rectangle {
+                    width: 24px; height: 24px; border-radius: 12px;
+                    x: 11px + 11px * cos(i * 60deg);
+                    y: 11px + 11px * sin(i * 60deg);
+                    background: hsv(i * 60, 0.8, 1);
+                }
+                Rectangle { x: 15px; y: 15px; width: 16px; height: 16px; border-radius: 8px; background: root.selected; }
+            }
+            Text {
+                y: 53px; height: parent.height - self.y;
+                text: root.choices[parent.idx].name;
+                color: Tokens.text; font-size: Tokens.readable ? 20px : 17px; font-weight: 600;
+                horizontal-alignment: center; vertical-alignment: center;
+            }
+            touch := TouchArea { clicked => { parent.activate(); } }
+        }
     }
 }

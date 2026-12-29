@@ -35,7 +35,7 @@ export component IfsSummary inherits Rectangle {
             horizontal-alignment: center; vertical-alignment: center;
         }
         for item in root.slots: Text {
-            visible: root.tall && root.online && item.active;
+            visible: root.tall && item.in-nozzle;
             x: 52px; y: 0px;
             width: parent.width - 60px;
             height: parent.height;
@@ -56,13 +56,13 @@ export component IfsSummary inherits Rectangle {
             width: parent.content-width; height: parent.height;
             for slot[i] in root.slots: Rectangle {
                 horizontal-stretch: 1;
-                property <bool> current: slot.active && root.online;
+                property <bool> current: slot.in-nozzle;
                 min-width: self.current ? 104px : 44px;
                 preferred-width: self.current ? 104px : 44px;
                 accessible-role: button;
                 accessible-label: @tr("Slot {}", slot.id) + " " + slot.material;
                 accessible-action-default => { root.open(i); }
-                if slot.active && root.online: Rectangle {
+                if slot.in-nozzle: Rectangle {
                     width: parent.width - 2px; x: 1px;
                     height: root.tall ? 50px : 46px;
                     y: (parent.height - self.height) / 2;
@@ -83,13 +83,13 @@ export component IfsSummary inherits Rectangle {
                     y: (parent.height - self.height) / 2;
                     border-radius: self.width / 2;
 
-                    if slot.present || slot.active: Rectangle {
+                    if slot.present: Rectangle {
                         x: 4px; y: 4px; width: parent.width - 8px; height: self.width;
                         border-radius: self.width / 2;
                         background: slot.color;
                         border-width: 1px; border-color: #89929e;
                     }
-                    if !slot.present && !slot.active: Rectangle {
+                    if !slot.present: Rectangle {
                         for k in 16: Rectangle {
                             width: 3px; height: 3px; border-radius: 1.5px;
                             x: reel.width / 2 - 1.5px + (reel.width / 2 - 6px) * cos(k * 22.5deg);
@@ -102,8 +102,8 @@ export component IfsSummary inherits Rectangle {
                         x: (parent.width - self.width) / 2; y: self.x;
                         border-radius: self.width / 2; background: Tokens.surface-1;
                         border-width: 1px; border-color: Tokens.line;
-                        Text { text: slot.known || slot.active ? "" + slot.id : "?";
-                            color: slot.active && root.online ? Tokens.accent : Tokens.text;
+                        Text { text: slot.known ? "" + slot.id : "?";
+                            color: slot.in-nozzle ? Tokens.accent : Tokens.text;
                             font-size: Tokens.readable ? 19px : 17px; font-weight: 800;
                             horizontal-alignment: center; vertical-alignment: center; }
                     }

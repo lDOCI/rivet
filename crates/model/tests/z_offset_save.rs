@@ -55,3 +55,18 @@ fn other_klipper_printers_keep_probe_save_and_do_not_match_one_wrapper() {
         ("Z_OFFSET_APPLY_PROBE\nSAVE_CONFIG".to_owned(), false)
     );
 }
+
+#[test]
+fn incomplete_zmod_discovery_never_falls_back_to_calibration() {
+    for marker in ["zmod", "zmod_color", "gcode_macro SAVE_ZMOD_DATA"] {
+        let objects = [marker, "gcode_macro SET_GCODE_OFFSET"].map(String::from);
+        for probe in [true, false] {
+            let caps = Caps::new(&objects, &[], probe);
+            assert!(caps.zmod && !caps.z_offset_auto_saved);
+            assert_eq!(
+                caps.save_z_offset(true),
+                ("SAVE_ZMOD_DATA LOAD_ZOFFSET=1".into(), false)
+            );
+        }
+    }
+}

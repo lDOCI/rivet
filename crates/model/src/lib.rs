@@ -99,6 +99,9 @@ pub struct Caps {
     pub z_offset_apply: String,
     /// Z-Mod's SET_GCODE_OFFSET wrapper already saves to its global variables.
     pub z_offset_auto_saved: bool,
+    /// Never apply a live adjustment to probe/endstop calibration on Z-Mod,
+    /// even if a partial object list is missing one of its wrappers.
+    pub zmod: bool,
     pub timelapse: bool,
     pub spoolman: bool,
     pub power_devices: bool,
@@ -125,6 +128,7 @@ impl Caps {
             }
             .to_owned(),
             z_offset_auto_saved: macro_("SET_GCODE_OFFSET") && macro_("LOAD_GCODE_OFFSET"),
+            zmod: has("zmod") || has("zmod_color") || macro_("SAVE_ZMOD_DATA"),
             timelapse: component("timelapse"),
             spoolman: component("spoolman"),
             power_devices: component("power"),
@@ -136,7 +140,7 @@ impl Caps {
 
     /// Save script and whether SAVE_CONFIG must wait until printing ends.
     pub fn save_z_offset(&self, printing: bool) -> (String, bool) {
-        if self.z_offset_auto_saved {
+        if self.z_offset_auto_saved || self.zmod {
             // The adjustment is already in Z-Mod's variables. Enable reloading
             // it in START_PRINT without changing probe/endstop calibration.
             ("SAVE_ZMOD_DATA LOAD_ZOFFSET=1".to_owned(), false)

@@ -24,6 +24,7 @@ pub mod timezone;
 pub mod touchcal;
 pub mod updates;
 pub mod wifi;
+mod z_offset;
 
 /// Interface language: `--lang ru`, else `RIVET_LANG`, else the `LANG` of the
 /// system (`ru_RU.UTF-8` -> `ru`), else English.

@@ -119,6 +119,56 @@ fn loaded_slot_needs_confirmation_and_palette_reuses_the_picker() {
     tap("Colour");
     assert_eq!(ui.get_screen().as_str(), "ifs-color");
     assert_eq!(ui.get_ifs_edit_slot(), 1);
+    let colours = Rc::new(RefCell::new(Vec::new()));
+    let output = colours.clone();
+    ui.on_ifs_color(move |id, c| output.borrow_mut().push((id, c)));
+    tap("Your own");
+    assert_eq!(ui.get_screen().as_str(), "ifs-custom");
+    // The header's Back button handles pointer events only.
+    use slint::platform::{PointerEventButton, WindowEvent};
+    ui.window().set_size(slint::PhysicalSize::new(800, 480));
+    let position = slint::LogicalPosition::new(140., 46.);
+    let button = PointerEventButton::Left;
+    ui.window()
+        .dispatch_event(WindowEvent::PointerPressed { position, button });
+    ui.window()
+        .dispatch_event(WindowEvent::PointerReleased { position, button });
+    assert_eq!(ui.get_screen().as_str(), "ifs-color");
+    assert!(colours.borrow().is_empty());
+    tap("Red");
+    assert_eq!(ui.get_screen().as_str(), "ifs");
+    assert_eq!(
+        &*colours.borrow(),
+        &[(1, slint::Color::from_rgb_u8(247, 34, 36))]
+    );
+}
+
+#[test]
+fn stale_channel_does_not_fill_empty_slot_or_prevent_residual_unload() {
+    use slint::Model;
+    let ui = screen();
+    let mut status: serde_json::Value = serde_json::from_str(include_str!(
+        "../../model/tests/fixtures/ad5x/ifs-status.json"
+    ))
+    .unwrap();
+    ui.set_ifs_selected(2);
+    let events = Rc::new(RefCell::new(Vec::new()));
+    let sink = events.clone();
+    ui.on_ifs_action(move |name, slot, _| sink.borrow_mut().push((name.to_string(), slot)));
+    for sensor in [serde_json::json!(false), serde_json::Value::Null] {
+        status["zmod_color"]["slots"][2]["hasFilament"] = sensor;
+        rivet::ifs::show(&ui, &model::ifs::Status::from_status(&status));
+        let slot = ui.get_ifs_slots().row_data(2).unwrap();
+        assert!(!slot.present && !slot.in_nozzle);
+    }
+    ElementHandle::find_by_accessible_label(&ui, "Unload")
+        .next()
+        .unwrap()
+        .invoke_accessible_default_action();
+    assert_eq!(&*events.borrow(), &[("unload".to_owned(), 3)]);
+    status["zmod_color"]["active_tool_id"] = serde_json::json!(0);
+    rivet::ifs::show(&ui, &model::ifs::Status::from_status(&status));
+    assert!(ui.get_ifs_slots().row_data(0).unwrap().in_nozzle);
 }
 
 #[test]

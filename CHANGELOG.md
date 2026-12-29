@@ -2,6 +2,26 @@
 
 Each release's section is also its description on GitHub. [Русский — ниже в каждом разделе.]
 
+## v0.1.24-alpha
+
+- On AD5X, empty IFS slots stay empty on screen while the active channel
+  changes. Choose from 15 filament colours or tap “Your own” for a custom shade.
+- On Z-Mod, saving the Z offset now checks the stored adjustment and reports
+  the value for the next print, excluding temporary corrections. If Rivet
+  cannot verify it, the screen tells you. Klipper Mod keeps its existing behaviour.
+- Use `rivet-ff.zip` for updates on all three printers. AD5X support on Z-Mod
+  remains experimental. USB and SSH installers are for AD5M and AD5M Pro only.
+
+- На AD5X пустые слоты IFS больше не закрашиваются при смене активного канала.
+  Для филамента доступны 15 цветов. Кнопка «Свой» открывает точный выбор оттенка.
+- На Z-Mod при сохранении Z-offset экран проверяет записанное значение и
+  показывает смещение для следующей печати без временной поправки. Если
+  подтвердить сохранение не удалось, появится предупреждение. На Klipper Mod
+  сохранение работает как раньше.
+- Для обновления всех трёх моделей используйте `rivet-ff.zip`. Поддержка AD5X
+  на Z-Mod остаётся экспериментальной. Установщики USB и SSH предназначены
+  только для AD5M и AD5M Pro.
+
 ## v0.1.23-alpha
 
 - In Settings → Screen, choose whether to show the light switch and part fan

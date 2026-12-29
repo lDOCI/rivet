@@ -239,7 +239,10 @@ pub fn show(ui: &crate::AppWindow, status: &Status) {
                 dark_ink: u32::from(r) * 299 + u32::from(g) * 587 + u32::from(b) * 114 > 145_000,
                 present: s.present == Some(true),
                 known: s.present.is_some(),
+                // During a load the head sensor can trip before Z-Mod changes
+                // channel. Keep the raw channel for unloading residual filament.
                 active: s.active,
+                in_nozzle: status.online && s.active && s.present == Some(true),
                 tools: s.tools.join(", ").into(),
                 spool_id: s.spool_id,
             }

@@ -1,5 +1,5 @@
 import { ExternalSpoolScreen } from "screens/ifs-external.slint";
-import { IfsScreen, IfsSlot } from "screens/ifs.slint";
+import { IfsScreen, IfsSlot, IfsPalette } from "screens/ifs.slint";
 export { IfsSlot }
 import { Tokens } from "kit/tokens.slint";
 export { Tokens }
@@ -768,7 +768,7 @@ export component AppWindow inherits Window {
     HorizontalLayout {
         visible: !root.covered;
         Rail {
-            active: !root.ready ? "" : (root.screen == "ifs" || root.screen == "ifs-color" || root.screen == "ifs-external" || root.screen == "fans" || root.screen == "filament" || root.screen == "heating" || root.screen == "heat-presets" || root.screen == "temp-graph" || root.screen == "motion" || root.screen == "extruder" || root.screen == "light" || root.screen == "speed" || root.screen == "zoffset" || root.screen == "motion-more" || root.screen == "retraction" || root.screen == "dryer" || root.screen == "spools" || root.screen == "devices") ? "control"
+            active: !root.ready ? "" : (root.screen == "ifs" || root.screen == "ifs-color" || root.screen == "ifs-custom" || root.screen == "ifs-external" || root.screen == "fans" || root.screen == "filament" || root.screen == "heating" || root.screen == "heat-presets" || root.screen == "temp-graph" || root.screen == "motion" || root.screen == "extruder" || root.screen == "light" || root.screen == "speed" || root.screen == "zoffset" || root.screen == "motion-more" || root.screen == "retraction" || root.screen == "dryer" || root.screen == "spools" || root.screen == "devices") ? "control"
                 : (root.screen == "control" || root.screen == "tools" || root.screen == "settings" || root.screen == "messages") ? root.screen
                 : (root.screen == "set-screen" || root.screen == "set-theme" || root.screen == "theme-picker" || root.screen == "set-lock" || root.screen == "set-sound" || root.screen == "set-language" || root.screen == "time-zone" || root.screen == "set-safety" || root.screen == "set-system" || root.screen == "set-network" || root.screen == "wifi-join" || root.screen == "set-printers" || root.screen == "set-updates") ? "settings"
                 : (root.screen == "console" || root.screen == "macros" || root.screen == "macro-params" || root.screen == "calibrate" || root.screen == "bed-mesh" || root.screen == "mesh-profiles" || root.screen == "screws" || root.screen == "probe" || root.screen == "shaper" || root.screen == "shaper-result" || root.screen == "belts" || root.screen == "pid" || root.screen == "pa" || root.screen == "tmc" || root.screen == "limits" || root.screen == "sensors" || root.screen == "history" || root.screen == "service" || root.screen == "camera") ? "tools"
@@ -963,14 +963,21 @@ export component AppWindow inherits Window {
             spool(slot) => { root.ifs-spool-slot = slot; root.list-spools(); root.screen = "spools"; }
             check => { root.check-operation(); }
         }
-        if root.ready && root.screen == "ifs-color": ColorPicker {
+        if root.ready && root.screen == "ifs-color": IfsPalette {
+            title: @tr("Slot {} colour", root.ifs-edit-slot);
+            selected: root.ifs-edit-color;
+            picked(c) => { root.ifs-color(root.ifs-edit-slot, c); root.screen = "ifs"; }
+            custom => { root.screen = "ifs-custom"; }
+            back => { root.screen = "ifs"; }
+        }
+        if root.ready && root.screen == "ifs-custom": ColorPicker {
             title: @tr("Slot {} colour", root.ifs-edit-slot);
             hue: root.ifs-edit-color.to-hsv().hue;
             sat: root.ifs-edit-color.to-hsv().saturation;
             val: root.ifs-edit-color.to-hsv().value;
             round-preview: true;
             done(c) => { root.ifs-color(root.ifs-edit-slot,c); root.screen = "ifs"; }
-            back => { root.screen = "ifs"; }
+            back => { root.screen = "ifs-color"; }
         }
         if root.ready && root.screen == "ifs-external": ExternalSpoolScreen {
             selected: root.ifs-external-next; active: root.ifs-external-active;
@@ -1906,7 +1913,11 @@ export component AppWindow inherits Window {
         x: Tokens.rail-width + Tokens.pad;
         y: root.height - self.height - Tokens.pad;
         width: root.width - Tokens.rail-width - 2 * Tokens.pad;
-        text: root.toast-kind == "not-connected" ? @tr("No connection to the printer")
+        success: root.toast-kind == "z-saved";
+        text: root.toast-kind == "z-saved" ? @tr("Next print: Z offset {} mm", root.toast-detail)
+            : root.toast-kind == "z-unverified" ? @tr("Z offset not confirmed. Check Z-Mod.")
+            : root.toast-kind == "z-native" ? @tr("Check Z offset on the stock screen")
+            : root.toast-kind == "not-connected" ? @tr("No connection to the printer")
             : root.toast-kind == "timeout" ? @tr("The printer did not answer")
             : root.toast-kind == "sound-muted" ? @tr("Sound is muted in the printer firmware")
             : root.toast-detail;

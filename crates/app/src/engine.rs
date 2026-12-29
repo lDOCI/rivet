@@ -259,7 +259,7 @@ pub enum Command {
     SetTimelapse(bool),
     /// Power the printer off once the print is over (the printer's AUTO_SHUTDOWN).
     OffAfterPrint(bool),
-    /// Keep the live Z offset: applied now, written by SAVE_CONFIG once no print runs.
+    /// Verify Z-Mod persistence or apply the ordinary Klipper calibration.
     SaveZOffset,
     /// The bed as a filament dryer: °C for this many minutes; 0 minutes stops it.
     Dry {
@@ -444,7 +444,8 @@ pub async fn run(
                     _ => {}
                 }
                 // Commands Rivet keeps state for itself.
-                let printing = matches!(state.snapshot().print_state.as_str(), "printing" | "paused");
+                let snapshot = state.snapshot();
+                let printing = matches!(snapshot.print_state.as_str(), "printing" | "paused");
                 match &cmd {
                     Command::RetryNow => {
                         client.retry_now();
@@ -456,6 +457,33 @@ pub async fn run(
                     }
                     Command::SaveZOffset => {
                         let (code, save_after_print) = state.caps.save_z_offset(printing);
+                        if state.caps.zmod || state.caps.z_offset_auto_saved {
+                            let client = client.clone();
+                            let ui = ui.clone();
+                            let expected = snapshot.z_offset;
+                            let supported = state.caps.z_offset_auto_saved;
+                            tokio::spawn(async move {
+                                let result = if supported {
+                                    crate::z_offset::verify(&client, expected, &code).await
+                                } else {
+                                    Ok(crate::z_offset::Outcome::Unverified)
+                                };
+                                let (kind, detail) = match result {
+                                    Ok(crate::z_offset::Outcome::Saved(z)) => ("z-saved", format!("{z:.3}")),
+                                    Ok(crate::z_offset::Outcome::Native) => ("z-native", String::new()),
+                                    Ok(crate::z_offset::Outcome::Unverified) => ("z-unverified", String::new()),
+                                    Err(err) => {
+                                        tracing::warn!(%err, "Z-Mod offset verification failed");
+                                        toast_for(&err)
+                                    }
+                                };
+                                let _ = ui.upgrade_in_event_loop(move |ui| {
+                                    ui.set_toast_detail(detail.into());
+                                    ui.set_toast_kind(kind.into());
+                                });
+                            });
+                            continue;
+                        }
                         save_config_pending |= save_after_print;
                         spawn_gcode(&client, code);
                         continue;
@@ -565,6 +593,12 @@ pub async fn run(
                     tracing::info!(filament_out = snap.filament_out, presence_missing = snap.resume_needs_filament, motion = ?snap.motion, "resume requested from screen");
                 }
                 predict(&mut state, &cmd);
+                // Z-Mod distinguishes UI adjustments from stock-screen G-code by FROM.
+                let cmd = match cmd {
+                    Command::AdjustZ(d) if state.caps.z_offset_auto_saved =>
+                        Command::Gcode(format!("SET_GCODE_OFFSET Z_ADJUST={d:.3} MOVE=1 FROM=Rivet")),
+                    other => other,
+                };
                 let client = client.clone();
                 let ui = ui.clone();
                 let thumbs = thumbs.clone();

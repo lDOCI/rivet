@@ -2670,3 +2670,42 @@ msgstr "Сохраняем данные катушки…"
 
 msgid "Already loaded"
 msgstr "Уже заправлена"
+
+msgid "White"
+msgstr "Белый"
+
+msgid "Grey"
+msgstr "Серый"
+
+msgid "Brown"
+msgstr "Коричневый"
+
+msgid "Red"
+msgstr "Красный"
+
+msgid "Yellow"
+msgstr "Жёлтый"
+
+msgid "Green"
+msgstr "Зелёный"
+
+msgid "Turquoise"
+msgstr "Бирюзовый"
+
+msgid "Sky blue"
+msgstr "Голубой"
+
+msgid "Purple"
+msgstr "Фиолетовый"
+
+msgid "Magenta"
+msgstr "Маджента"
+
+msgid "Next print: Z offset {} mm"
+msgstr "Следующая печать: Z-offset {} мм"
+
+msgid "Z offset not confirmed. Check Z-Mod."
+msgstr "Z-offset не подтверждён. Проверьте Z-Mod."
+
+msgid "Check Z offset on the stock screen"
+msgstr "Проверьте Z-offset на штатном экране"

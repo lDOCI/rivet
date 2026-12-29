@@ -221,6 +221,12 @@ fn main() -> anyhow::Result<()> {
 /// Put the window into the state a snapshot name stands for. The overlay ones
 /// sit on top of a real screen.
 fn show(ui: &AppWindow, name: &str) {
+    if matches!(name, "z-saved" | "z-unverified" | "z-native") {
+        show(ui, "zoffset");
+        ui.set_toast_detail("-0.125".into());
+        ui.set_toast_kind(name.into());
+        return;
+    }
     if name.starts_with("ifs") {
         ui.set_overlay("".into());
         ui.set_prompt_shown(false);
@@ -232,6 +238,7 @@ fn show(ui: &AppWindow, name: &str) {
         name,
         "ifs-home"
             | "ifs-printing-home"
+            | "ifs-printing-stale"
             | "ifs-external-home"
             | "ifs-home-abs-cf"
             | "ifs-printing-petg-cf15"
@@ -249,6 +256,9 @@ fn show(ui: &AppWindow, name: &str) {
             "../../model/tests/fixtures/ad5x/ifs-status.json"
         ))
         .unwrap();
+        if name == "ifs-printing-stale" {
+            status["zmod_color"]["slots"][2]["hasFilament"] = serde_json::json!(false);
+        }
         if name.ends_with("cf15") || name.ends_with("abs-cf") {
             let material = if name.ends_with("cf15") {
                 "PETG-CF15"
@@ -321,6 +331,9 @@ fn show(ui: &AppWindow, name: &str) {
             "../../model/tests/fixtures/ad5x/ifs-status.json"
         ))
         .unwrap();
+        if name == "ifs-stale" {
+            status["zmod_color"]["slots"][2]["hasFilament"] = serde_json::json!(false);
+        }
         if name == "ifs-offline" {
             status["zmod_ifs"]["available"] = serde_json::json!(false);
         }
@@ -352,12 +365,12 @@ fn show(ui: &AppWindow, name: &str) {
         ui.set_extruder_target(240.0);
         rivet::ifs::show(ui, &model::ifs::Status::from_status(&status));
         match name {
-            "ifs-color" => {
+            "ifs-color" | "ifs-custom" => {
                 ui.set_ifs_selected(0);
                 ui.set_ifs_edit_slot(1);
                 ui.set_ifs_edit_color(slint::Color::from_rgb_u8(254, 240, 67));
                 // Open the actual picker through the same screen state.
-                ui.set_screen("ifs-color".into());
+                ui.set_screen(name.into());
             }
             "ifs-mark-loaded" => {
                 ui.set_ifs_selected(0);
