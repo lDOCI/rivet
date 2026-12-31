@@ -353,7 +353,51 @@ export component PrintingScreen inherits Rectangle {
     }
 }
 
+// Seasonal card. Only instantiated during the first print's celebration.
+component NewYearCard inherits Rectangle {
+    private property <float> t: 0;
+    init => { root.t = 1; }
+    animate t { duration: 5400ms; }
+    opacity: clamp(min(t * 9, (1 - t) * 7), 0, 1);
+    border-radius: Tokens.r-xl;
+    background: #0c202a;
+    clip: true;
+    for n in 26: Rectangle {
+        width: 2px + mod(n, 3) * 1px; height: self.width; border-radius: self.width / 2;
+        x: mod(n * 97, 245) * 1px + 6px * sin(root.t * 360deg + n * 37deg);
+        y: mod(n * 61 + root.t * (110 + mod(n, 4) * 39), 262) * 1px - 6px;
+        background: #d3f8ff; opacity: 0.3 + mod(n, 4) * 0.13;
+    }
+    for burst in 5: Rectangle {
+        property <float> p: clamp((root.t - 0.035 - burst * 0.155) * 3.8, 0, 1);
+        property <color> ink: burst == 1 || burst == 3 ? #ffcf69 : burst == 2 ? #ff8598 : #43eed7;
+        visible: p > 0 && p < 1;
+        x: (burst == 0 ? 59 : burst == 1 ? 177 : burst == 2 ? 119 : burst == 3 ? 54 : 193) * 1px;
+        y: (burst == 0 || burst == 4 ? 87 : burst == 1 ? 58 : burst == 2 ? 74 : 52) * 1px;
+        width: 1px; height: 1px;
+        for i in 36: Rectangle {
+            property <float> f: max(0, parent.p - mod(i, 3) * 0.042);
+            property <angle> a: floor(i / 3) * 30deg + burst * 19deg;
+            property <length> r: (1 - (1 - f) * (1 - f)) * (mod(floor(i / 3), 2) == 0 ? 57px : 39px);
+            width: 5px - mod(i, 3) * 1px; height: self.width; border-radius: self.width / 2;
+            x: r * cos(a); y: r * sin(a) + f * f * 24px;
+            background: mod(i, 3) == 0 && f < 0.28 ? #fff7da : parent.ink;
+            opacity: clamp(1.5 - parent.p * 1.5, 0, 1) * (1 - mod(i, 3) * 0.26);
+        }
+    }
+    Text {
+        y: 121px + 16px * (1 - clamp(root.t * 5, 0, 1)); height: 72px;
+        text: "2027"; font-size: 64px; font-weight: 800; letter-spacing: -2px;
+        color: #50edda; horizontal-alignment: center; vertical-alignment: center;
+    }
+    Text {
+        y: 195px; height: 35px; text: @tr("Happy New Year!"); color: #fff6db;
+        horizontal-alignment: center; font-size: 24px; font-weight: 700;
+    }
+}
+
 export component PrintDoneScreen inherits Rectangle {
+    in property <bool> new-year;
     horizontal-stretch: 1;
     in property <string> filename;
     in property <image> thumb;
@@ -394,6 +438,7 @@ export component PrintDoneScreen inherits Rectangle {
                     background: Tokens.accent;
                     Icon { d: "M5 12.5l4.5 4.5L19 7"; size: 28px; weight: 2.6; color: Tokens.accent-ink; }
                 }
+                if root.new-year: NewYearCard { }
             }
         }
         VerticalLayout {

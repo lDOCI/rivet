@@ -57,6 +57,25 @@ impl Config {
     }
 }
 
+// Z-Mod starts its MIDI player asynchronously. Never overwrite an existing
+// file, and only remove the short-lived copy we created ourselves.
+pub fn holiday_midi(cfg: &Config, directory: &std::path::Path) -> Option<std::path::PathBuf> {
+    use std::io::Write;
+    if !is_zmod(&cfg.settings) || cfg.completion() != Completion::Rivet {
+        return None;
+    }
+    let path = directory.join("Rivet2027.mid");
+    let mut file = std::fs::File::create_new(&path).ok()?;
+    if file
+        .write_all(include_bytes!("../../../assets/rivet-2027.mid"))
+        .is_err()
+    {
+        let _ = std::fs::remove_file(&path);
+        return None;
+    }
+    Some(path)
+}
+
 /// PLAY_MIDI's default file is defined by the firmware (different on each mod).
 pub fn test_gcode(settings: &Value) -> &'static str {
     if is_zmod(settings) {
@@ -142,6 +161,21 @@ mod tests {
             status["save_variables"]["variables"]["midi_end"] = json!(file);
         }
         Config { settings, status }
+    }
+
+    #[test]
+    fn holiday_midi_respects_mute_firmware_and_existing_files() {
+        let dir = std::env::temp_dir().join(format!("rivet-midi-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        assert!(holiday_midi(&zmod(None, 1), &dir).is_none());
+        assert!(holiday_midi(&zmod(Some("custom.mid"), 0), &dir).is_none());
+        let path = holiday_midi(&zmod(None, 0), &dir).unwrap();
+        assert!(std::fs::read(&path).unwrap().starts_with(b"MThd"));
+        std::fs::write(&path, b"existing").unwrap();
+        assert!(holiday_midi(&zmod(None, 0), &dir).is_none());
+        assert_eq!(std::fs::read(&path).unwrap(), b"existing");
+        std::fs::remove_file(path).unwrap();
+        std::fs::remove_dir(dir).unwrap();
     }
 
     #[test]

@@ -1,11 +1,90 @@
 import { Tokens } from "../kit/tokens.slint";
-import { Header, PrimaryButton, SecondaryButton } from "../kit/controls.slint";
+import { Icon, Header, PrimaryButton, SecondaryButton } from "../kit/controls.slint";
 import { ScrollList } from "../kit/scroll.slint";
 
 export struct IfsSlot {
     id: int, material: string, summary: string, color: color, dark-ink: bool,
-    present: bool, known: bool, active: bool, in-nozzle: bool, tools: string, spool-id: int,
+    present: bool, known: bool, active: bool, in-nozzle: bool, backup: bool, flight-rows: int, crosses-active: bool, copy-hex: string, tools: string, spool-id: int,
 }
+// Only ranks in the current, ID-sorted display list. No printer commands.
+export global IfsTransfer {
+    in-out property <int> origin: -1;
+    in-out property <int> target: -1;
+    public pure function includes(row: int) -> bool {
+        return row == self.origin || row == self.target;
+    }
+    public pure function offset(row: int, normal: int) -> int {
+        return row == self.origin ? row - self.target : row == self.target ? row - self.origin : normal;
+    }
+}
+
+// One pass, then remove the animated items until a new pair appears.
+component BackupLight inherits Rectangle {
+    in property <length> size;
+    in property <length> dx;
+    in property <length> dy;
+    in property <bool> reverse;
+    in property <bool> transfer;
+    private property <bool> vertical: root.dx == 0px && root.dy > 0px;
+    private property <float> progress: 0;
+    init => { root.progress = 1; }
+    animate progress { duration: 3200ms; }
+    if root.progress < 1: Rectangle {
+        for i in (root.transfer ? 13 : 7): Rectangle {
+            property <int> lag: (root.transfer ? 12 : 6) - i;
+            property <float> time: clamp(root.progress * 3.2 - lag * (root.transfer ? 0.016 : 0.024), 0, 3);
+            property <float> t: root.reverse ? 3 - time : time;
+            property <float> fly: clamp((t - 1.2) / 0.6, 0, 1);
+            property <float> loop-t: t < 1.2 ? t / 1.2 : 1 + max(0, (t - 1.8) / 1.2);
+            property <float> fade: clamp(min(t, 3 - t) * 5, 0, 1);
+            property <float> remaining: 1 - fly * fly * (3 - 2 * fly);
+            // A quarter turn puts both joins on the left edge, tangent to the drop.
+            property <angle> phase: loop-t * 360deg - (root.vertical ? 90deg : 0deg);
+            // Hermite endpoint speed matches the loop: 0.23 * 4π * (0.6s / 1.2s).
+            property <length> tangent: root.vertical ? root.size * 1.44513 * fly * (1 - fly) * (1 - 2 * fly) : 0px;
+            width: root.size * (0.186 - lag * (root.transfer ? 0.01 : 0.021)); height: self.width; border-radius: self.width / 2;
+            x: (root.size - self.width) / 2 + root.size * 0.44 * sin(phase) - root.dx * remaining;
+            y: (root.size - self.height) / 2 - root.size * 0.23 * sin(phase * 2)
+                - root.dy * remaining + tangent - (root.dx > 0px ? 6px * sin(fly * 180deg) : 0px);
+            opacity: fade * (1 - lag * (root.transfer ? 0.075 : 0.15));
+            background: lag == 0 ? #effffc : lag < 3 ? #a0fff2 : Tokens.accent;
+        }
+    }
+}
+
+export component BackupIcon inherits Rectangle {
+    in property <length> size: 30px;
+    in property <float> weight: 2.4;
+    in property <bool> reverse;
+    in property <bool> transfer;
+    in property <bool> departing;
+    in property <bool> keep;
+    width: root.size; height: root.size;
+    private property <string> outline: "M12 12 C9 8 7.5 6.5 5.5 6.5 C0 6.5 0 17.5 5.5 17.5 C9 17.5 15 6.5 18.5 6.5 C24 6.5 24 17.5 18.5 17.5 C16.5 17.5 15 16 12 12";
+    if !root.transfer || root.keep: Icon {
+        size: root.size; weight: root.weight; color: Tokens.accent; d: root.outline;
+    }
+    if root.transfer && !root.keep: Icon {
+        private property <float> elapsed: 0;
+        init => { self.elapsed = 1; }
+        animate elapsed { duration: 3200ms; }
+        opacity: root.departing ? clamp((0.45 - self.elapsed) * 6, 0, 1)
+            : clamp(min(self.elapsed - 0.48, 1 - self.elapsed) * 7, 0, 1);
+        size: root.size; weight: root.weight; color: Tokens.accent; d: root.outline;
+    }
+    in property <int> flight-rows: 0;
+    in property <length> dx: 0px;
+    in property <length> dy: 0px;
+    if root.flight-rows > 0 && !root.transfer: BackupLight {
+        // Never show a prediction while the confirmed handover is playing.
+        visible: IfsTransfer.origin < 0;
+        size: root.size; dx: root.dx; dy: root.dy; reverse: root.reverse;
+    }
+    if root.flight-rows > 0 && root.transfer: BackupLight {
+        size: root.size; dx: root.dx; dy: root.dy; reverse: root.reverse; transfer: true;
+    }
+}
+
 component SettingButton inherits Rectangle {
     in property <string> text;
     in property <bool> enabled;
@@ -46,7 +125,7 @@ export component IfsScreen inherits VerticalLayout {
     callback check;
     padding: Tokens.pad;
     spacing: 10px;
-    property <IfsSlot> slot: root.slots.length > root.selected && root.selected >= 0 ? root.slots[root.selected] : { id: 0, material: "?", summary: "?", color: #66707b, dark-ink: false, present: false, known: false, active: false, in-nozzle: false, tools: "", spool-id: 0 };
+    property <IfsSlot> slot: root.slots.length > root.selected && root.selected >= 0 ? root.slots[root.selected] : { id: 0, material: "?", summary: "?", color: #66707b, dark-ink: false, present: false, known: false, active: false, in-nozzle: false, backup: false, flight-rows: 0, crosses-active: false, copy-hex: "", tools: "", spool-id: 0 };
     property <bool> can-edit: root.online && !root.native && root.ready && !root.busy && !root.hardware-busy && root.error == "" && (root.print-state == "standby" || root.print-state == "complete" || root.print-state == "cancelled" || root.print-state == "paused") && root.slot.id > 0;
     property <string> message: root.error != "" ? root.error
                     : root.native ? @tr("Native screen mode: IFS is read-only here. IFS control requires DISPLAY_OFF.")
@@ -71,11 +150,11 @@ export component IfsScreen inherits VerticalLayout {
             HorizontalLayout {
                 alignment: center;
                 Rectangle {
-                    width: 84px; height: 84px; border-radius: 42px;
+                    width: 62px; height: 62px; border-radius: 31px;
                     background: root.slot.present ? root.slot.color : Tokens.surface-1;
                     border-width: 2px; border-color: root.slot.in-nozzle ? Tokens.accent : Tokens.line;
                     Text { text: "" + root.slot.id; color: !root.slot.present ? Tokens.text-2 : root.slot.dark-ink ? #0b0d10 : #ffffff;
-                        font-size: 40px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; }
+                        font-size: 32px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; }
                 }
             }
             Text { text: root.slot.material; color: Tokens.text; font-size: Tokens.readable ? 28px : 26px;
@@ -87,17 +166,23 @@ export component IfsScreen inherits VerticalLayout {
                 SettingButton { horizontal-stretch: 1; text: @tr("Type"); enabled: root.can-edit; clicked => { root.action("material", root.slot.id, ""); } }
                 SettingButton { horizontal-stretch: 1; text: @tr("Colour"); enabled: root.can-edit; clicked => { root.action("color", root.slot.id, ""); } }
             }
+            if root.can-edit: SettingButton {
+                height: 48px;
+                text: @tr("Copy from…");
+                enabled: root.can-edit && root.slots.length > 1;
+                clicked => { root.action("copy", root.slot.id, ""); }
+            }
             if root.message != "": Text {
                 text: root.message;
                 color: root.error != "" ? Tokens.danger : Tokens.text-2;
                 font-size: Tokens.readable ? 20px : 17px; wrap: word-wrap;
             }
         }
-        ScrollList {
+        reels := ScrollList {
             horizontal-stretch: 1;
             spacing: 6px;
             bottom-padding: 0px;
-            for item[i] in root.slots: Rectangle {
+            for item[i] in root.slots: reel-row := Rectangle {
                 height: 62px;
                 border-radius: Tokens.r-m;
                 border-width: root.selected == i ? 2px : 0px;
@@ -120,7 +205,19 @@ export component IfsScreen inherits VerticalLayout {
                         Text { text: @tr("Slot {}", item.id); color: Tokens.text; font-size: Tokens.row-title; font-weight: 700; }
                         Text { text: item.material; color: Tokens.text-2; font-size: Tokens.caption; overflow: elide; }
                     }
-                    Text { text: item.in-nozzle ? @tr("In nozzle") : !item.known ? @tr("Unknown") : item.present ? @tr("Ready") : @tr("Empty");
+                    if item.backup || IfsTransfer.includes(i): Rectangle {
+                        width: 30px;
+                        BackupIcon {
+                            flight-rows: IfsTransfer.offset(i, item.flight-rows);
+                            transfer: IfsTransfer.includes(i);
+                            reverse: self.transfer ? self.departing : item.in-nozzle;
+                            departing: IfsTransfer.origin == i;
+                            keep: item.backup;
+                            dy: self.flight-rows * (reel-row.height + reels.spacing);
+                            y: (parent.height - self.height) / 2;
+                        }
+                    }
+                    Text { min-width: Tokens.readable ? 93px : 82px; horizontal-alignment: right; text: item.in-nozzle ? @tr("In nozzle") : !item.known ? @tr("Unknown") : item.present ? @tr("Ready") : @tr("Empty");
                         color: item.in-nozzle ? Tokens.accent-hi : Tokens.text-2; font-size: Tokens.readable ? 20px : 17px; vertical-alignment: center; }
                 }
                 TouchArea { clicked => { root.selected = i; } }
@@ -155,33 +252,43 @@ export component IfsPalette inherits VerticalLayout {
     callback back;
     padding: Tokens.pad;
     padding-right: 20px;
-    spacing: 8px;
+    spacing: 6px;
     horizontal-stretch: 1;
+    // The 24 default entries in Z-Mod .shell/color/{ru,en}.json, plus custom.
     property <[{name: string, ink: color}]> choices: [
         { name: @tr("White"), ink: #FFFFFF },
-        { name: @tr("Grey"), ink: #90959D },
+        { name: @tr("Silver"), ink: #BCBCBC },
+        { name: @tr("Grey"), ink: #898989 },
         { name: @tr("Black"), ink: #161616 },
-        { name: @tr("Brown"), ink: #905334 },
+        { name: @tr("Brown"), ink: #7C4B00 },
         { name: @tr("Red"), ink: #F72224 },
-        { name: @tr("Orange"), ink: #FF801F },
+        { name: @tr("Orange"), ink: #F98D33 },
         { name: @tr("Yellow"), ink: #FEF043 },
-        { name: @tr("Lime"), ink: #A2E633 },
-        { name: @tr("Green"), ink: #16A34A },
-        { name: @tr("Turquoise"), ink: #14B8A6 },
-        { name: @tr("Sky blue"), ink: #54BEFF },
-        { name: @tr("Blue"), ink: #2455EC },
-        { name: @tr("Purple"), ink: #8735D8 },
-        { name: @tr("Magenta"), ink: #D31A95 },
-        { name: @tr("Pink"), ink: #FF93BC },
+        { name: @tr("Beige"), ink: #FDEBD5 },
+        { name: @tr("Sand"), ink: #D3C4A3 },
+        { name: @tr("Lime"), ink: #DCF478 },
+        { name: @tr("Green"), ink: #0ACC38 },
+        { name: @tr("Forest"), ink: #067749 },
+        { name: @tr("Turquoise"), ink: #0DE2A0 },
+        { name: @tr("Terracotta"), ink: #AF7836 },
+        { name: @tr("Sky blue"), ink: #75D9F3 },
+        { name: @tr("Blue"), ink: #45A8F9 },
+        { name: @tr("Dark blue"), ink: #2750E0 },
+        { name: @tr("Ocean"), ink: #0C6283 },
+        { name: @tr("Purple"), ink: #46328E },
+        { name: @tr("Amethyst"), ink: #A03CF7 },
+        { name: @tr("Lilac"), ink: #D4B0DC },
+        { name: @tr("Magenta"), ink: #F330F9 },
+        { name: @tr("Pink"), ink: #F95D73 },
         { name: @tr("Your own"), ink: #000000 },
     ];
     Header { title: root.title; back-clicked => { root.back(); } }
-    for row in 4: HorizontalLayout {
-        spacing: 8px;
+    for row in 5: HorizontalLayout {
+        spacing: 6px;
         vertical-stretch: 1;
-        for col in 4: Rectangle {
+        for col in 5: Rectangle {
             horizontal-stretch: 1;
-            property <int> idx: row * 4 + col;
+            property <int> idx: row * 5 + col;
             property <bool> own: idx == root.choices.length - 1;
             property <color> ink: root.choices[idx].ink;
             property <bool> chosen: !own && ink == root.selected;
@@ -196,29 +303,90 @@ export component IfsPalette inherits VerticalLayout {
                 if (own) { root.custom(); } else { root.picked(ink); }
             }
             if !own: Rectangle {
-                x: (parent.width - self.width) / 2; y: 7px;
-                width: 46px; height: 46px; border-radius: 23px;
+                x: (parent.width - self.width) / 2; y: 5px;
+                width: 36px; height: 36px; border-radius: 18px;
                 background: parent.ink;
                 border-width: 1px; border-color: #89929e;
             }
             if own: Rectangle {
-                x: (parent.width - self.width) / 2; y: 7px;
-                width: 46px; height: 46px;
+                x: (parent.width - self.width) / 2; y: 5px;
+                width: 36px; height: 36px;
                 for i in 6: Rectangle {
-                    width: 24px; height: 24px; border-radius: 12px;
-                    x: 11px + 11px * cos(i * 60deg);
-                    y: 11px + 11px * sin(i * 60deg);
+                    width: 18px; height: 18px; border-radius: 9px;
+                    x: 9px + 9px * cos(i * 60deg);
+                    y: 9px + 9px * sin(i * 60deg);
                     background: hsv(i * 60, 0.8, 1);
                 }
-                Rectangle { x: 15px; y: 15px; width: 16px; height: 16px; border-radius: 8px; background: root.selected; }
+                Rectangle { x: 12px; y: 12px; width: 12px; height: 12px; border-radius: 8px; background: root.selected; }
             }
             Text {
-                y: 53px; height: parent.height - self.y;
+                y: 41px; height: parent.height - self.y;
                 text: root.choices[parent.idx].name;
-                color: Tokens.text; font-size: Tokens.readable ? 20px : 17px; font-weight: 600;
+                color: Tokens.text; font-size: Tokens.readable ? 18px : 16px; font-weight: 600;
                 horizontal-alignment: center; vertical-alignment: center;
             }
             touch := TouchArea { clicked => { parent.activate(); } }
         }
+    }
+}
+
+export component IfsCopy inherits VerticalLayout {
+    in property <[IfsSlot]> slots;
+    in property <int> target;
+    in property <bool> enabled;
+    in-out property <int> selected: -1;
+    in-out property <int> source: -1;
+    callback apply(int);
+    callback back;
+    padding: Tokens.pad;
+    spacing: 10px;
+    horizontal-stretch: 1;
+    Header { title: @tr("Copy to slot {}", root.target); back-clicked => { root.back(); } }
+    Text {
+        text: @tr("Select a spool to copy its material and colour.");
+        font-size: Tokens.readable ? 22px : 19px; color: Tokens.text-2;
+        wrap: word-wrap;
+    }
+    ScrollList {
+        vertical-stretch: 1;
+        spacing: 8px;
+        bottom-padding: 0px;
+        for item[i] in root.slots: Rectangle {
+            property <bool> available: item.copy-hex != "" && item.id != root.target;
+            property <bool> chosen: available && root.selected == i && root.source == item.id;
+            height: item.id == root.target ? 0px : 64px;
+            visible: item.id != root.target;
+            border-radius: Tokens.r-m;
+            background: chosen ? Tokens.accent-soft : Tokens.surface-1;
+            border-color: Tokens.accent; border-width: chosen ? 2px : 0px;
+            accessible-role: button;
+            accessible-label: @tr("Slot {}", item.id);
+            accessible-action-default => { if (available) { root.selected = i; root.source = item.id; } }
+            HorizontalLayout {
+                padding-left: 18px; padding-right: 18px; spacing: 16px;
+                Rectangle {
+                    width: 40px;
+                    Rectangle {
+                        width: 40px; height: 40px; border-radius: 20px;
+                        y: (parent.height - self.height) / 2;
+                        background: item.copy-hex == "" ? Tokens.surface-2 : item.color;
+                        border-width: 1px; border-color: Tokens.text-faint;
+                    }
+                }
+                Text { text: @tr("Slot {}", item.id); font-size: Tokens.row-title; font-weight: 700;
+                    color: item.copy-hex == "" ? Tokens.text-faint : Tokens.text; vertical-alignment: center; }
+                Text { text: item.copy-hex == "" ? "" : item.material; horizontal-stretch: 1;
+                    font-size: Tokens.row-title; color: Tokens.text; vertical-alignment: center; overflow: elide; }
+                Text { text: item.copy-hex != "" ? "#" + item.copy-hex : item.known && !item.present ? @tr("Empty") : @tr("Unknown");
+                    font-size: Tokens.readable ? 21px : 19px; color: Tokens.text-2; vertical-alignment: center; }
+            }
+            TouchArea { clicked => { if (parent.available) { root.selected = i; root.source = item.id; } } }
+        }
+    }
+    PrimaryButton {
+        text: @tr("Copy settings");
+        enabled: root.enabled && root.selected >= 0 && root.selected < root.slots.length
+            && root.slots[root.selected].id == root.source && root.source != root.target && root.slots[root.selected].copy-hex != "";
+        clicked => { root.apply(root.slots[root.selected].id); }
     }
 }

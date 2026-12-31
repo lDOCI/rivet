@@ -1,6 +1,6 @@
 import { ExternalSpoolScreen } from "screens/ifs-external.slint";
-import { IfsScreen, IfsSlot, IfsPalette } from "screens/ifs.slint";
-export { IfsSlot }
+import { IfsScreen, IfsSlot, IfsPalette, IfsCopy, IfsTransfer } from "screens/ifs.slint";
+export { IfsSlot, IfsTransfer }
 import { Tokens } from "kit/tokens.slint";
 export { Tokens }
 import { Glide } from "kit/scroll.slint";
@@ -141,8 +141,11 @@ export component AppWindow inherits Window {
     in property <bool> has-print-thumb;
     // "Done" screen was acknowledged; a new print resets it.
     property <bool> done-dismissed;
+    in-out property <bool> new-year;
+    Timer { interval: 5400ms; running: root.new-year; triggered => { root.new-year = false; } }
+    changed screen => { root.new-year = false; }
     changed print-state => {
-        if (self.print-state != "complete") { self.done-dismissed = false; }
+        if (self.print-state != "complete") { self.done-dismissed = false; self.new-year = false; }
         if (self.print-state != "paused") { self.runout = false; } else if (self.filament-out) { self.runout = true; }
         // Lock while printing: from the start of a print.
         if (self.print-state == "printing" && self.set-lock-print) { self.locked = true; }
@@ -269,6 +272,12 @@ export component AppWindow inherits Window {
     in-out property <string> rivet-update-target;
     in property <bool> has-ifs;
     in property <[IfsSlot]> ifs-slots;
+    in property <IfsSlot> ifs-last-fed;
+    Timer {
+        interval: 3200ms;
+        running: IfsTransfer.origin >= 0;
+        triggered => { IfsTransfer.origin = -1; IfsTransfer.target = -1; }
+    }
     in property <bool> ifs-online;
     in property <bool> ifs-native;
     in property <bool> ifs-afc;
@@ -278,6 +287,8 @@ export component AppWindow inherits Window {
     in property <bool> ifs-external-active;
     in property <bool> ifs-start-busy;
     in-out property <int> ifs-edit-slot;
+    in-out property <int> ifs-copy-source: -1;
+    in-out property <int> ifs-copy-index: -1;
     in-out property <color> ifs-edit-color;
     callback ifs-color(int, color);
 
@@ -768,7 +779,7 @@ export component AppWindow inherits Window {
     HorizontalLayout {
         visible: !root.covered;
         Rail {
-            active: !root.ready ? "" : (root.screen == "ifs" || root.screen == "ifs-color" || root.screen == "ifs-custom" || root.screen == "ifs-external" || root.screen == "fans" || root.screen == "filament" || root.screen == "heating" || root.screen == "heat-presets" || root.screen == "temp-graph" || root.screen == "motion" || root.screen == "extruder" || root.screen == "light" || root.screen == "speed" || root.screen == "zoffset" || root.screen == "motion-more" || root.screen == "retraction" || root.screen == "dryer" || root.screen == "spools" || root.screen == "devices") ? "control"
+            active: !root.ready ? "" : (root.screen == "ifs" || root.screen == "ifs-color" || root.screen == "ifs-custom" || root.screen == "ifs-copy" || root.screen == "ifs-external" || root.screen == "fans" || root.screen == "filament" || root.screen == "heating" || root.screen == "heat-presets" || root.screen == "temp-graph" || root.screen == "motion" || root.screen == "extruder" || root.screen == "light" || root.screen == "speed" || root.screen == "zoffset" || root.screen == "motion-more" || root.screen == "retraction" || root.screen == "dryer" || root.screen == "spools" || root.screen == "devices") ? "control"
                 : (root.screen == "control" || root.screen == "tools" || root.screen == "settings" || root.screen == "messages") ? root.screen
                 : (root.screen == "set-screen" || root.screen == "set-theme" || root.screen == "theme-picker" || root.screen == "set-lock" || root.screen == "set-sound" || root.screen == "set-language" || root.screen == "time-zone" || root.screen == "set-safety" || root.screen == "set-system" || root.screen == "set-network" || root.screen == "wifi-join" || root.screen == "set-printers" || root.screen == "set-updates") ? "settings"
                 : (root.screen == "console" || root.screen == "macros" || root.screen == "macro-params" || root.screen == "calibrate" || root.screen == "bed-mesh" || root.screen == "mesh-profiles" || root.screen == "screws" || root.screen == "probe" || root.screen == "shaper" || root.screen == "shaper-result" || root.screen == "belts" || root.screen == "pid" || root.screen == "pa" || root.screen == "tmc" || root.screen == "limits" || root.screen == "sensors" || root.screen == "history" || root.screen == "service" || root.screen == "camera") ? "tools"
@@ -957,11 +968,26 @@ export component AppWindow inherits Window {
             action(name, slot, value) => {
                 root.ifs-edit-slot = slot;
                 if (name == "color") { root.ifs-edit-color = root.ifs-slots[root.ifs-selected].color; root.screen = "ifs-color"; }
+                else if (name == "copy") { root.ifs-copy-index = -1; root.screen = "ifs-copy"; }
                 else if (name == "mark-loaded") { root.overlay = "ifs-mark-loaded"; }
                 else { root.ifs-action(name, slot, value); }
             }
             spool(slot) => { root.ifs-spool-slot = slot; root.list-spools(); root.screen = "spools"; }
             check => { root.check-operation(); }
+        }
+        if root.ready && root.screen == "ifs-copy": IfsCopy {
+            slots: root.ifs-slots;
+            target: root.ifs-edit-slot;
+            selected <=> root.ifs-copy-index;
+            source <=> root.ifs-copy-source;
+            enabled: root.ifs-online && root.ifs-ready && !root.ifs-native && !root.ifs-hardware-busy
+                && !root.extrude-busy && !root.resume-busy && !root.ifs-start-busy && root.ifs-error == ""
+                && (root.print-state == "standby" || root.print-state == "complete" || root.print-state == "cancelled" || root.print-state == "paused");
+            back => { root.screen = "ifs"; }
+            apply(source) => {
+                root.ifs-action("copy-from", root.ifs-edit-slot, "" + source);
+                root.screen = "ifs";
+            }
         }
         if root.ready && root.screen == "ifs-color": IfsPalette {
             title: @tr("Slot {} colour", root.ifs-edit-slot);
@@ -1747,6 +1773,7 @@ export component AppWindow inherits Window {
             cancel => { root.overlay = "cancel-print"; }
         }
         if root.ready && root.screen == "home" && !root.busy && root.print-state == "complete" && !root.done-dismissed: PrintDoneScreen {
+            new-year: root.new-year;
             filename: root.filename;
             thumb: root.print-thumb;
             has-thumb: root.has-print-thumb;

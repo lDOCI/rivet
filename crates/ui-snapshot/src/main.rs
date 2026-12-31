@@ -218,6 +218,23 @@ fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
+fn backup_pair(status: &mut serde_json::Value) {
+    for index in [1, 2] {
+        status["zmod_color"]["slots"][index]["HEX"] = "45A8F9".into();
+        status[format!("AFC_lane lane{}", index + 1)]["color"] = "#45A8F9".into();
+    }
+}
+
+fn simulate_transfer(ui: &AppWindow, name: &str, status: &mut serde_json::Value) {
+    if name.ends_with("-transfer") {
+        backup_pair(status);
+        rivet::ifs::reset_feed(ui);
+        rivet::ifs::show(ui, &model::ifs::Status::from_status(status));
+        status["zmod_color"]["slots"][2]["hasFilament"] = false.into();
+        status["zmod_color"]["active_tool_id"] = 1.into();
+    }
+}
+
 /// Put the window into the state a snapshot name stands for. The overlay ones
 /// sit on top of a real screen.
 fn show(ui: &AppWindow, name: &str) {
@@ -239,6 +256,9 @@ fn show(ui: &AppWindow, name: &str) {
         "ifs-home"
             | "ifs-printing-home"
             | "ifs-printing-stale"
+            | "ifs-printing-backup"
+            | "ifs-printing-transfer"
+            | "ifs-home-backup"
             | "ifs-external-home"
             | "ifs-home-abs-cf"
             | "ifs-printing-petg-cf15"
@@ -256,6 +276,9 @@ fn show(ui: &AppWindow, name: &str) {
             "../../model/tests/fixtures/ad5x/ifs-status.json"
         ))
         .unwrap();
+        if name.ends_with("-backup") {
+            backup_pair(&mut status);
+        }
         if name == "ifs-printing-stale" {
             status["zmod_color"]["slots"][2]["hasFilament"] = serde_json::json!(false);
         }
@@ -267,6 +290,7 @@ fn show(ui: &AppWindow, name: &str) {
             };
             status["zmod_color"]["slots"][2]["Material"] = material.into();
         }
+        simulate_transfer(ui, name, &mut status);
         rivet::ifs::show(ui, &model::ifs::Status::from_status(&status));
         ui.set_ifs_external_next(name == "ifs-external-home");
         return;
@@ -331,6 +355,12 @@ fn show(ui: &AppWindow, name: &str) {
             "../../model/tests/fixtures/ad5x/ifs-status.json"
         ))
         .unwrap();
+        if name == "ifs-copy" {
+            status["zmod_color"]["slots"][2]["HEX"] = "45A8F9".into();
+        }
+        if name == "ifs-backup" {
+            backup_pair(&mut status);
+        }
         if name == "ifs-stale" {
             status["zmod_color"]["slots"][2]["hasFilament"] = serde_json::json!(false);
         }
@@ -363,8 +393,16 @@ fn show(ui: &AppWindow, name: &str) {
         ui.set_operation_stage(if name == "ifs-loading" { "heating" } else { "" }.into());
         ui.set_extruder_temp(187.0);
         ui.set_extruder_target(240.0);
+        simulate_transfer(ui, name, &mut status);
         rivet::ifs::show(ui, &model::ifs::Status::from_status(&status));
         match name {
+            "ifs-copy" => {
+                ui.set_ifs_selected(1);
+                ui.set_ifs_edit_slot(2);
+                ui.set_ifs_copy_index(2);
+                ui.set_ifs_copy_source(3);
+                ui.set_screen(name.into());
+            }
             "ifs-color" | "ifs-custom" => {
                 ui.set_ifs_selected(0);
                 ui.set_ifs_edit_slot(1);
@@ -984,8 +1022,9 @@ fn show(ui: &AppWindow, name: &str) {
         }
         "home-empty" => {}
         "paused" => print("paused", 0.42),
-        "done" => {
+        "done" | "new-year" => {
             print("complete", 1.0);
+            ui.set_new_year(name == "new-year");
             ui.set_elapsed_minutes(83);
             ui.set_bed_temp(61.0);
             ui.set_bed_target(0.0);

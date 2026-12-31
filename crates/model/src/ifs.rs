@@ -6,6 +6,9 @@ pub struct Slot {
     pub id: i32,
     pub material: String,
     pub hex: String,
+    /// Z-Mod's physical slot colour. AFC can report a different spool colour.
+    pub slot_hex: Option<String>,
+    pub unsupported_material: bool,
     pub present: Option<bool>,
     pub active: bool,
     pub tools: Vec<String>,
@@ -45,7 +48,51 @@ pub fn hex(v: &str) -> Option<String> {
     let h = v.trim_start_matches('#');
     (h.len() == 6 && h.bytes().all(|c| c.is_ascii_hexdigit())).then(|| h.to_ascii_uppercase())
 }
+impl Slot {
+    pub fn physical_colour(&self) -> &str {
+        self.slot_hex.as_deref().unwrap_or(&self.hex)
+    }
+
+    /// Only known material names safe to pass as a single quoted macro argument.
+    pub fn copy_colour(&self) -> Option<&str> {
+        (self.present == Some(true)
+            && !self.unsupported_material
+            && !self.material.trim().is_empty()
+            && self
+                .material
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || b" _-+.".contains(&c)))
+        .then_some(self.slot_hex.as_deref())
+        .flatten()
+    }
+}
+
 impl Status {
+    /// Display a match, never initiate a tool change. Z-Mod's ANALOG_PRUTOK
+    /// makes the final decision when the head sensor detects runout.
+    pub fn backup_rows<'a>(&'a self, slot: &'a Slot) -> impl Iterator<Item = usize> + 'a {
+        let colour = slot.copy_colour();
+        let id = slot.id;
+        let material = &slot.material;
+        let ready = self.ready
+            && self.online
+            && !self.native_display
+            && !self.busy
+            && !self.afc_error
+            && self.error.is_empty();
+        self.slots
+            .iter()
+            .enumerate()
+            .filter_map(move |(row, other)| {
+                (ready
+                    && colour.is_some()
+                    && other.id != id
+                    && &other.material == material
+                    && other.copy_colour() == colour)
+                    .then_some(row)
+            })
+    }
+
     pub fn from_status(status: &Value) -> Self {
         let c = &status["zmod_color"];
         let hw = &status["zmod_ifs"];
@@ -94,6 +141,10 @@ impl Status {
             result.slots.push(Slot {
                 id,
                 material: raw["Material"].as_str().unwrap_or("?").to_owned(),
+                unsupported_material: c["valid_types"]
+                    .as_array()
+                    .is_some_and(|types| !types.contains(&raw["Material"])),
+                slot_hex: raw["HEX"].as_str().and_then(hex),
                 hex: lane["color"]
                     .as_str()
                     .and_then(hex)
@@ -132,6 +183,46 @@ mod tests {
             "slots":[{"ID":"1","Material":"PLA","HEX":"#ff8800","hasFilament":true},{"ID":"3","Material":"PETG","HEX":"0000FF","hasFilament":true}]},
             "zmod_ifs":{"available":true,"State":5,"Chan":1},
             "AFC":{"current_state":"Idle"},"AFC_lane lane3":{"map":["T0","T2"],"spool_id":19,"color":"#123456"}})
+    }
+
+    #[test]
+    fn backup_requires_two_present_physical_slots_with_matching_type_and_hex() {
+        let mut f = fixture();
+        let matched = |data: &Value| {
+            let status = Status::from_status(data);
+            status
+                .slots
+                .iter()
+                .all(|slot| status.backup_rows(slot).next().is_some())
+        };
+        f["AFC_lane lane3"]["color"] = json!("#FF8800");
+        f["zmod_color"]["slots"][1]["Material"] = json!("PLA");
+        assert!(!matched(&f));
+        f["zmod_color"]["slots"][1]["HEX"] = json!("ff8800");
+        assert!(matched(&f));
+        f["AFC_lane lane3"]["color"] = json!("#666666");
+        assert!(matched(&f));
+        for (key, value) in [
+            ("Material", json!("PETG")),
+            ("HEX", json!("FF8801")),
+            ("HEX", Value::Null),
+            ("hasFilament", json!(false)),
+            ("hasFilament", Value::Null),
+        ] {
+            let mut changed = f.clone();
+            changed["zmod_color"]["slots"][1][key] = value;
+            assert!(!matched(&changed));
+        }
+        for (section, key, value) in [
+            ("zmod_color", "display", json!(true)),
+            ("zmod_ifs", "available", json!(false)),
+            ("zmod_ifs", "State", json!(22)),
+            ("zmod_color", "valid_types", json!(["ABS"])),
+        ] {
+            let mut changed = f.clone();
+            changed[section][key] = value;
+            assert!(!matched(&changed));
+        }
     }
     #[test]
     fn startup_http_flag_does_not_hide_slots_from_an_online_driver() {

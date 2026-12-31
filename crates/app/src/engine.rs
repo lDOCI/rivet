@@ -401,6 +401,8 @@ pub async fn run(
     // The last motion from Rivet was parking (G28); a move by hand clears it.
     let mut parked = false;
     let mut last_print_state = String::new();
+    let mut gift_print = false;
+    let mut gift_unchecked = true;
     // Reconnecting: which attempt failed last and when the next one comes.
     let mut retry_at: Option<(u32, Instant)> = None;
     let mut retry_shown = (0u32, -1i32);
@@ -891,7 +893,20 @@ pub async fn run(
                 // A print just ended: what was waiting for it.
                 if snap.print_state != last_print_state {
                     let running = |s: &str| matches!(s, "printing" | "paused");
+                    // Claim at first print, so cancellation, restart or a missed card never replays it.
+                    if gift_unchecked && running(&snap.print_state) {
+                        gift_unchecked = false;
+                        gift_print = std::fs::File::create_new(crate::config::config_dir().join(".rivet-new-year-2027")).is_ok();
+                    }
                     if running(&last_print_state) && !running(&snap.print_state) {
+                        let holiday = std::mem::take(&mut gift_print) && snap.print_state == "complete";
+                        if holiday {
+                            let _ = ui.upgrade_in_event_loop(|ui| {
+                                if ui.get_screen() == "home" && ui.get_link_state() == "ready" {
+                                    ui.set_new_year(true);
+                                }
+                            });
+                        }
                         if snap.print_state == "complete" {
                             tracing::info!(sounds = prefs::get(&prefs::SOUNDS), end_tune = prefs::get(&prefs::END_TUNE), "print completed: sound preferences");
                         }
@@ -905,7 +920,7 @@ pub async fn run(
                                         let decision = cfg.completion();
                                         tracing::info!(?decision, midi_end = cfg.midi_end(), muted = cfg.firmware_muted(), "completion sound decision");
                                         if decision == crate::sound::Completion::Rivet {
-                                            if let Err(err) = play_sound(&client, &cfg).await {
+                                            if let Err(err) = play_completion(&client, &cfg, holiday).await {
                                                 tracing::warn!(%err, "end-of-print sound failed");
                                             }
                                         }
@@ -2815,6 +2830,28 @@ async fn sound_config(client: &Client) -> Result<crate::sound::Config, moonraker
     Ok(crate::sound::Config { settings, status })
 }
 
+async fn play_completion(
+    client: &Client,
+    cfg: &crate::sound::Config,
+    holiday: bool,
+) -> Result<(), moonraker::Error> {
+    if holiday {
+        if let Some(path) =
+            crate::sound::holiday_midi(cfg, std::path::Path::new("/opt/config/mod_data/midi"))
+        {
+            let result = client.gcode("PLAY_MIDI FILE=Rivet2027.mid").await;
+            tokio::time::sleep(std::time::Duration::from_secs(12)).await;
+            if std::fs::read(&path)
+                .is_ok_and(|bytes| bytes == include_bytes!("../../../assets/rivet-2027.mid"))
+            {
+                let _ = std::fs::remove_file(path);
+            }
+            return result;
+        }
+    }
+    play_sound(client, cfg).await
+}
+
 async fn play_sound(client: &Client, cfg: &crate::sound::Config) -> Result<(), moonraker::Error> {
     let code = crate::sound::test_gcode(&cfg.settings);
     tracing::info!(%code, "playing printer sound");
@@ -3938,7 +3975,6 @@ fn update_rows(
 fn push(ui: &slint::Weak<AppWindow>, s: Snapshot) {
     let _ = ui.upgrade_in_event_loop(move |ui| {
         crate::resonance::show_progress(&ui);
-        crate::ifs::show(&ui, &s.ifs);
         let link = match (s.connection, s.klippy) {
             (Connection::Connected, Klippy::Ready) => "ready",
             (Connection::Connected, Klippy::Startup) => "startup",
@@ -3962,7 +3998,11 @@ fn push(ui: &slint::Weak<AppWindow>, s: Snapshot) {
         ui.set_extruder_target(s.extruder.target as f32);
         ui.set_bed_target(s.bed.target as f32);
         ui.set_print_state(s.print_state.as_str().into());
+        if ui.get_filename().as_str() != s.filename {
+            crate::ifs::reset_feed(&ui);
+        }
         ui.set_filename(s.filename.as_str().into());
+        crate::ifs::show(&ui, &s.ifs);
         ui.set_progress(s.progress as f32);
         ui.set_remaining_minutes(s.remaining_secs.map_or(-1, |t| t.div_ceil(60) as i32));
         let eta = s

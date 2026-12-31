@@ -1,7 +1,7 @@
 //! The firmware owns IFS heating, cutter, sensors and motion.
 use model::ifs::Status;
 use serde_json::Value;
-use slint::{Model, ModelRc, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Action {
@@ -10,6 +10,7 @@ pub enum Action {
     Material,
     Color,
     SetColor(String),
+    CopyFrom(i32),
     MarkLoaded,
     Spool(i32),
     ClearError,
@@ -21,6 +22,7 @@ impl Action {
             "unload" => Self::Unload,
             "material" => Self::Material,
             "color" => Self::Color,
+            "copy-from" => Self::CopyFrom(value.parse().ok()?),
             "set-color" => Self::SetColor(model::ifs::hex(value)?),
             "mark-loaded" => Self::MarkLoaded,
             "spool" => Self::Spool(if value == "spool-clear" {
@@ -92,6 +94,20 @@ fn error(message: &str) -> moonraker::Error {
         message: message.into(),
     }
 }
+fn save_colour(slot: i32, hex: &str, material: &str) -> Result<String, moonraker::Error> {
+    let hex = model::ifs::hex(hex).ok_or_else(|| error("Invalid filament colour"))?;
+    if !material
+        .bytes()
+        .all(|c| c.is_ascii_alphanumeric() || b" _-+.".contains(&c))
+    {
+        return Err(error("Unsupported IFS material name"));
+    }
+    Ok(format!(
+        "CHANGE_ZCOLOR SLOT={slot} HEX={hex} TYPE={}\nRESPOND TYPE=command MSG=action:prompt_end",
+        serde_json::to_string(material).unwrap()
+    ))
+}
+
 pub fn script(
     action: &Action,
     slot: i32,
@@ -146,24 +162,28 @@ pub fn script(
             }
             format!("SET_EXTRUDER_SLOT SLOT={slot}")
         }
+        Action::CopyFrom(source) => {
+            let from = status
+                .slots
+                .iter()
+                .find(|other| other.id == *source && other.id != slot)
+                .ok_or_else(|| error("Invalid IFS source slot"))?;
+            let hex = from
+                .copy_colour()
+                .ok_or_else(|| error("IFS source is empty or missing material or colour"))?;
+            save_colour(slot, hex, &from.material)?
+        }
         Action::SetColor(value) => {
             let hex = model::ifs::hex(value).ok_or_else(|| error("Invalid filament colour"))?;
             if s.material.is_empty() || s.material == "?" {
                 // The firmware asks for a material before storing both fields.
                 format!("CHANGE_ZCOLOR SLOT={slot} HEX={hex}")
             } else {
-                if !s
-                    .material
-                    .bytes()
-                    .all(|c| c.is_ascii_alphanumeric() || b" _-+.".contains(&c))
-                {
-                    return Err(error("Unsupported IFS material name"));
-                }
-                format!("CHANGE_ZCOLOR SLOT={slot} HEX={hex} TYPE={}\nRESPOND TYPE=command MSG=action:prompt_end",serde_json::to_string(&s.material).unwrap())
+                save_colour(slot, &hex, &s.material)?
             }
         }
         Action::Material => {
-            let hex = model::ifs::hex(&s.hex)
+            let hex = model::ifs::hex(s.physical_colour())
                 .ok_or_else(|| error("Set the IFS slot colour before changing its material"))?;
             format!("CHANGE_ZCOLOR SLOT={slot} HEX={hex}")
         }
@@ -215,6 +235,63 @@ fn summary(material: &str) -> String {
     material.to_owned()
 }
 
+pub fn reset_feed(ui: &crate::AppWindow) {
+    ui.set_ifs_last_fed(Default::default());
+    let transfer = ui.global::<crate::IfsTransfer>();
+    transfer.set_origin(-1);
+    transfer.set_target(-1);
+}
+
+// During runout the old port empties before the new channel is confirmed.
+// Only show a transfer after the head sensor and IFS agree on a loaded slot.
+fn track_feed(ui: &crate::AppWindow, status: &Status, rows: &[crate::IfsSlot]) {
+    if !status.online
+        || status.native_display
+        || status.afc_error
+        || !status.error.is_empty()
+        || ui.get_link_state() != "ready"
+        || !matches!(ui.get_print_state().as_str(), "printing" | "paused")
+    {
+        reset_feed(ui);
+        return;
+    }
+    let previous = ui.get_ifs_last_fed();
+    let transfer = ui.global::<crate::IfsTransfer>();
+    if transfer.get_origin() >= 0 {
+        let target = rows.get(transfer.get_target() as usize);
+        let source = rows.get(transfer.get_origin() as usize);
+        if !target.is_some_and(|s| s.in_nozzle && s.id == previous.id)
+            || !source.is_some_and(|s| s.known && !s.present)
+        {
+            reset_feed(ui);
+            return;
+        }
+    }
+    if status.busy || !status.ready {
+        return;
+    }
+    let Some((to, current)) = rows.iter().enumerate().find(|(_, s)| s.in_nozzle) else {
+        return;
+    };
+    if previous.id != current.id
+        && previous.backup
+        && !previous.copy_hex.is_empty()
+        && previous.material == current.material
+        && previous.copy_hex == current.copy_hex
+    {
+        if let Some(from) = rows
+            .iter()
+            .position(|s| s.id == previous.id && s.known && !s.present)
+        {
+            transfer.set_target(to as i32);
+            transfer.set_origin(from as i32);
+        }
+    }
+    if previous != *current {
+        ui.set_ifs_last_fed(current.clone());
+    }
+}
+
 pub fn show(ui: &crate::AppWindow, status: &Status) {
     ui.set_has_ifs(status.supported || status.detected);
     ui.set_ifs_head_present(status.extruder_present);
@@ -225,11 +302,33 @@ pub fn show(ui: &crate::AppWindow, status: &Status) {
     ui.set_ifs_hardware_busy(status.busy);
     ui.set_ifs_error(status.error.as_str().into());
     ui.set_ifs_can_clear_error(status.afc_error);
+    // ANALOG_PRUTOK scans physical IDs from 1, skipping the current slot.
+    // The animation is a hint only. Actual transfers follow the sensor report.
+    let route = status
+        .slots
+        .iter()
+        .position(|s| s.active && s.present == Some(true))
+        .and_then(|from| {
+            status
+                .backup_rows(&status.slots[from])
+                .next()
+                .map(|to| (from, to))
+        });
     let rows: Vec<crate::IfsSlot> = status
         .slots
         .iter()
-        .map(|s| {
-            let rgb = u32::from_str_radix(&s.hex, 16).unwrap_or(0x66707b);
+        .enumerate()
+        .map(|(index, s)| {
+            let mut matches = status.backup_rows(s);
+            let first = matches.next();
+            let partner = match route {
+                Some((from, to)) if index == from => Some(to),
+                Some((from, to)) if index == to => Some(from),
+                _ if matches.next().is_none() => first,
+                _ => None,
+            };
+            let flight_rows = partner.map_or(0, |row| index as i32 - row as i32);
+            let rgb = u32::from_str_radix(s.physical_colour(), 16).unwrap_or(0x66707b);
             let (r, g, b) = ((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8);
             crate::IfsSlot {
                 id: s.id,
@@ -242,12 +341,22 @@ pub fn show(ui: &crate::AppWindow, status: &Status) {
                 // During a load the head sensor can trip before Z-Mod changes
                 // channel. Keep the raw channel for unloading residual filament.
                 active: s.active,
+                backup: first.is_some(),
+                flight_rows,
+                crosses_active: partner.is_some_and(|row| {
+                    row < index
+                        && status.slots[row..index]
+                            .iter()
+                            .any(|other| other.active && other.present == Some(true))
+                }),
+                copy_hex: s.copy_colour().unwrap_or_default().into(),
                 in_nozzle: status.online && s.active && s.present == Some(true),
                 tools: s.tools.join(", ").into(),
                 spool_id: s.spool_id,
             }
         })
         .collect();
+    track_feed(ui, status, &rows);
     let shown = ui.get_ifs_slots();
     if let Some(vec) = shown.as_any().downcast_ref::<VecModel<crate::IfsSlot>>() {
         if vec.row_count() == rows.len() {
@@ -280,6 +389,34 @@ mod tests {
             }],
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn copy_only_saves_physical_colour_and_material_to_destination() {
+        let mut s = status();
+        s.slots.push(model::ifs::Slot {
+            id: 1,
+            material: "PLA-CF".into(),
+            slot_hex: Some("45A8F9".into()),
+            spool_id: 42,
+            ..s.slots[0].clone()
+        });
+        let action = Action::parse("copy-from", "1").unwrap();
+        assert_eq!(action.motion(), None);
+        assert_eq!(script(&action,3,&s,"paused").unwrap(),"CHANGE_ZCOLOR SLOT=3 HEX=45A8F9 TYPE=\"PLA-CF\"\nRESPOND TYPE=command MSG=action:prompt_end");
+        assert!(script(&action, 1, &s, "paused").is_err());
+        assert!(script(&action, 3, &s, "printing").is_err());
+        assert!(script(&Action::CopyFrom(2), 3, &s, "paused").is_err());
+        s.busy = true;
+        assert!(script(&action, 3, &s, "paused").is_err());
+        s.busy = false;
+        for bad in ["?", "", "PLA\nM112"] {
+            s.slots[1].material = bad.into();
+            assert!(script(&action, 3, &s, "paused").is_err());
+        }
+        s.slots[1].material = "PLA".into();
+        s.slots[1].present = Some(false);
+        assert!(script(&action, 3, &s, "paused").is_err());
     }
     #[test]
     fn already_loaded_is_metadata_only_and_requires_the_head_sensor() {

@@ -2,6 +2,18 @@
 
 Each release's section is also its description on GitHub. [Русский — ниже в каждом разделе.]
 
+## v0.1.25-alpha
+
+- AD5X IFS now offers 24 Z-Mod colours and a custom picker. Copy material and colour from another slot without moving filament or changing Spoolman links.
+- The ∞ badge shows matching loaded spools. A light follows the confirmed change from the empty spool to the new one. Z-Mod controls the actual switch.
+- A small surprise on the first print respects sound and firmware settings.
+- Update all three printers with `rivet-ff.zip`. AD5X on Z-Mod remains experimental. USB and SSH installers are for AD5M and AD5M Pro only.
+
+- В IFS на AD5X доступны 24 цвета Z-Mod и свой оттенок. Тип и цвет можно скопировать с другой катушки без подачи пластика и изменения привязок Spoolman.
+- Значок ∞ отмечает катушки с одинаковым типом и цветом. Когда принтер подтверждает замену, светящаяся нить переходит от пустой катушки к новой. Переключением управляет Z-Mod.
+- Для первой печати приготовили небольшой сюрприз с учётом настроек звука и прошивки.
+- Для обновления всех трёх моделей используйте `rivet-ff.zip`. Поддержка AD5X с Z-Mod остаётся экспериментальной. Установка по USB и SSH доступна только на AD5M и AD5M Pro.
+
 ## v0.1.24-alpha
 
 - On AD5X, empty IFS slots stay empty on screen while the active channel

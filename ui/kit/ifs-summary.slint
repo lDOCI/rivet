@@ -1,5 +1,5 @@
 import { Tokens } from "tokens.slint";
-import { IfsSlot } from "../screens/ifs.slint";
+import { IfsSlot, BackupIcon, IfsTransfer } from "../screens/ifs.slint";
 
 export component IfsSummary inherits Rectangle {
     in property <[IfsSlot]> slots;
@@ -54,7 +54,7 @@ export component IfsSummary inherits Rectangle {
         content-height: self.height;
         HorizontalLayout {
             width: parent.content-width; height: parent.height;
-            for slot[i] in root.slots: Rectangle {
+            for slot[i] in root.slots: cell := Rectangle {
                 horizontal-stretch: 1;
                 property <bool> current: slot.in-nozzle;
                 min-width: self.current ? 104px : 44px;
@@ -106,6 +106,30 @@ export component IfsSummary inherits Rectangle {
                             color: slot.in-nozzle ? Tokens.accent : Tokens.text;
                             font-size: Tokens.readable ? 19px : 17px; font-weight: 800;
                             horizontal-alignment: center; vertical-alignment: center; }
+                    }
+                }
+                if slot.backup || IfsTransfer.includes(i): Rectangle {
+                    property <int> distance: IfsTransfer.offset(i, slot.flight-rows);
+                    width: 21px; height: 17px; border-radius: 8px;
+                    x: reel.x + reel.width - 20px; y: max(0px, reel.y - 2px);
+                    background: Tokens.surface-1;
+                    // The active cell reserves 60 extra pixels for its material.
+                    property <length> pitch: cell.width - (cell.current ? 60px : 0px);
+                    property <bool> from-current: distance > 0 && i >= distance
+                        && root.slots[i - distance].in-nozzle;
+                    property <length> from-size: root.tall && !from-current ? 48px : 44px;
+                    property <length> from-x: from-current ? 3px : (pitch - from-size) / 2;
+                    BackupIcon {
+                        size: 18px; weight: 2.8; x: 1.5px; y: -0.5px;
+                        flight-rows: parent.distance;
+                        transfer: IfsTransfer.includes(i);
+                        departing: IfsTransfer.origin == i;
+                        reverse: self.transfer ? self.departing : slot.in-nozzle;
+                        keep: slot.backup;
+                        dx: self.flight-rows > 0 ? self.flight-rows * parent.pitch
+                            + ((self.transfer ? parent.from-current : slot.crosses-active) ? 60px : 0px)
+                            + reel.x + reel.width - parent.from-x - parent.from-size : 0px;
+                        dy: self.flight-rows > 0 ? parent.y - max(0px, (cell.height - parent.from-size) / 2 - 2px) : 0px;
                     }
                 }
                 TouchArea { clicked => { root.open(i); } }

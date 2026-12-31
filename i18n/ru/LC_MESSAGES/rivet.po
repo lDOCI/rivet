@@ -2709,3 +2709,45 @@ msgstr "Z-offset не подтверждён. Проверьте Z-Mod."
 
 msgid "Check Z offset on the stock screen"
 msgstr "Проверьте Z-offset на штатном экране"
+
+msgid "Silver"
+msgstr "Серебро"
+
+msgid "Beige"
+msgstr "Бежевый"
+
+msgid "Sand"
+msgstr "Песочный"
+
+msgid "Forest"
+msgstr "Хвойный"
+
+msgid "Terracotta"
+msgstr "Терракота"
+
+msgid "Dark blue"
+msgstr "Тёмно-синий"
+
+msgid "Ocean"
+msgstr "Морской"
+
+msgid "Amethyst"
+msgstr "Аметист"
+
+msgid "Lilac"
+msgstr "Сиреневый"
+
+msgid "Copy from…"
+msgstr "Копировать из…"
+
+msgid "Copy to slot {}"
+msgstr "В катушку {}"
+
+msgid "Select a spool to copy its material and colour."
+msgstr "Выберите катушку, с которой взять тип и цвет."
+
+msgid "Copy settings"
+msgstr "Скопировать"
+
+msgid "Happy New Year!"
+msgstr "С Новым годом!"
